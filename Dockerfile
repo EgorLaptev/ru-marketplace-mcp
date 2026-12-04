@@ -86,6 +86,7 @@ COPY --from=builder --chown=app:app /app/packages /app/packages
 # need a second look. A container with the servers but not the skills runs
 # fourteen MCP endpoints nothing knows how to use.
 COPY --chown=app:app skills/ /app/skills/
+COPY --chown=app:app deploy/timeweb.py /app/timeweb.py
 
 # Put the venv on PATH so the console scripts (wb-mcp, ozon-mcp, ...) resolve
 # directly, and keep Python from writing .pyc files or buffering stdout/stderr.
@@ -110,20 +111,7 @@ USER app
 
 EXPOSE 8000
 
-# No HEALTHCHECK on purpose. These servers expose only the FastMCP JSON-RPC
-# endpoint at $MCP_HTTP_PATH (/mcp); there is no plain-GET liveness route in the
-# codebase (mcp_core/http.py is httpx timeout/error helpers, and runtime.py hands
-# the socket straight to FastMCP without registering a custom route). The /mcp
-# endpoint speaks streamable-HTTP: a bare GET does not return a simple 200, so a
-# naive `curl -f http://127.0.0.1:8000/mcp` would flap. A truthful healthcheck
-# needs a real liveness route — add `@mcp.custom_route("/healthz", methods=["GET"])`
-# in mcp-core returning 200, then a HEALTHCHECK hitting it — but that is a code
-# change in packages/, out of scope here. Until then, no check beats a lying one.
-
-# Default to the Wildberries server; override the command to run any of the
-# other thirteen entry points — ozon-mcp, yandex-mcp, detmir-mcp, compare-mcp,
-# avito-mcp, taobao-mcp, megamarket-mcp, lamoda-mcp, dns-mcp, citilink-mcp,
-# aliexpress-mcp, cian-mcp, or the unified marketplace-mcp (all
-# sources in one server). docker-compose.yml shows running several at once, each on its
-# own published port.
-CMD ["wb-mcp"]
+# This branch defaults to the private OAuth comparison server for Timeweb.
+# Docker Compose can still override the command with any upstream entry point.
+# Set the Timeweb health check to /health.
+CMD ["python", "/app/timeweb.py"]
