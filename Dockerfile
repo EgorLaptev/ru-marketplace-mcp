@@ -111,7 +111,7 @@ USER app
 
 EXPOSE 8000
 
-# This branch defaults to the private OAuth comparison server for Timeweb.
+# This branch defaults to the private OAuth marketplace server for Timeweb.
 # Docker Compose can still override the command with any upstream entry point.
 # Set the Timeweb health check to /health.
 CMD ["python", "/app/timeweb.py"]

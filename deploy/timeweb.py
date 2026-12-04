@@ -50,8 +50,7 @@ def create_app():
                 return None
             return AccessToken(token=token, client_id=client_id, subject=owner_id, scopes=["read:user"])
 
-    os.environ.setdefault("MARKETPLACE_SOURCES", "yandex_market")
-    from compare_connector.server import mcp
+    from marketplace_connector.server import mcp
 
     mcp.disable(names={"compare_browser_snapshot"}, components={"tool"})
     mcp.auth = OAuthProxy(
