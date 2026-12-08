@@ -45,6 +45,7 @@ from mcp_core.logging import log_event
 from mcp_core.redact import redact_error_text
 from mcp_core.source_selection import canonical
 from mcp_core.sources import CONFIG_SERVERS, DRIFT_PROBE_SOURCES, LOGIN_UNBLOCK_SOURCES, SELFCHECKS
+from mcp_core.transport import camoufox_browser
 
 from marketplace_connector import __version__, unblock
 from marketplace_connector.capabilities import CAPABILITIES, browser_backed
@@ -321,6 +322,8 @@ def cli_command(mode: str, *args: str) -> str:
 
 def _hint_cdp_down(mode: str) -> str:
     """How to start the scraping Chrome, in the way this install can."""
+    if camoufox_browser.enabled():
+        return "Run `marketplace-mcp browser status` to check the Camoufox installation."
     if mode == INSTALL_CHECKOUT:
         return NEXT_STEP_CDP_DOWN
     return (
@@ -338,6 +341,8 @@ def _hint_start_chrome(mode: str) -> str:
 
 def _hint_browser_wall(mode: str, source: str) -> str:
     """How the operator passes a site's check."""
+    if camoufox_browser.enabled():
+        return f"Run `marketplace-mcp unblock {source}` to pass the check manually in Camoufox."
     if mode == INSTALL_CHECKOUT:
         return NEXT_STEP_BROWSER_WALL.format(source=source)
     return (
@@ -1272,6 +1277,9 @@ def _probe_cdp() -> tuple[bool | None, str | _CdpConflictNote]:
         from mcp_core.transport.chrome_cdp import probe_session
 
         probe = asyncio.run(probe_session())
+        if probe.get("backend") == "camoufox":
+            ready = probe.get("reachable") is True
+            return ready, "Camoufox: ready." if ready else f"Camoufox: {probe.get('reason')}"
         if probe.get("reachable"):
             host = probe.get("host", "?")
             port = probe.get("port", "?")
@@ -1451,14 +1459,9 @@ def cmd_doctor(argv: list[str]) -> int:
 
 
 def cmd_browser(argv: list[str]) -> int:
-    """``browser status`` / ``show`` / ``start`` — the operator's view of the Chrome.
+    """Inspect or open the selected browser without navigating to a marketplace."""
+    from marketplace_connector.camoufox_cli import browser_command
 
-    ``status`` says whether the CDP endpoint answers, which Chrome it is and
-    where its window is; ``show`` brings that window back on-screen so a human
-    can log in or pass a site's check; ``start`` launches a Chrome that is
-    visible by default (``--hidden`` for the connector's off-screen behaviour).
-    None of them sends a request to any website.
-    """
     if not argv:
         print("browser needs a verb: status, show or start", file=sys.stderr)
         return 2
@@ -1475,14 +1478,14 @@ def cmd_browser(argv: list[str]) -> int:
             else:
                 print(f"browser start takes no arguments besides --hidden, got {arg!r}", file=sys.stderr)
                 return 2
-        return _browser_start(hidden)
+        return browser_command(visible=not hidden) if camoufox_browser.enabled() else _browser_start(hidden)
     if rest:
         print(f"browser {verb} takes no arguments", file=sys.stderr)
         return 2
     if verb == "status":
-        return _browser_status()
+        return browser_command(visible=False) if camoufox_browser.enabled() else _browser_status()
     if verb == "show":
-        return _browser_show()
+        return browser_command(visible=True) if camoufox_browser.enabled() else _browser_show()
     print(f"unknown browser verb {verb!r}; expected status, show or start", file=sys.stderr)
     return 2
 
@@ -1562,14 +1565,7 @@ def _blocked_sources(results: list[tuple[str, str, str, dict[str, Any]]]) -> lis
 
 
 def cmd_unblock(argv: list[str]) -> int:
-    """Open the right page per browser-walled source, wait, then re-check it.
-
-    This command never solves or automates a site's check: it opens a page in
-    the operator's scraping Chrome, waits while the human passes the check or
-    logs in, and runs the same selfchecks ``doctor`` runs for those sources.
-    A checker failure in discovery or re-check is exit 4, not a remaining wall.
-    Ctrl-C at the Enter prompt cancels with exit 130 before the re-check.
-    """
+    """Open the selected browser for a manual site check, then run doctor selfchecks."""
     named: list[str] = []
     wait_s = UNBLOCK_WAIT_DEFAULT_S
     dry_run = False
@@ -1652,6 +1648,12 @@ def cmd_unblock(argv: list[str]) -> int:
 
     from mcp_core.transport.chrome_cdp import show_browser_window, start_browser
 
+    if camoufox_browser.enabled():
+        from marketplace_connector.camoufox_cli import manual_session
+
+        result = manual_session(pages, wait_s)
+        return result or _unblock_recheck(sources)
+
     started = asyncio.run(start_browser(visible=True))
     if not started.get("ok"):
         print(f"could not start the scraping Chrome: {started.get('reason', 'unknown reason')}", file=sys.stderr)
@@ -1691,6 +1693,10 @@ def cmd_unblock(argv: list[str]) -> int:
         print(f"Waiting {wait_s:g}s for you to pass the checks or log in.")
         time.sleep(wait_s)
 
+    return _unblock_recheck(sources)
+
+
+def _unblock_recheck(sources: list[str]) -> int:
     results = _run_selfchecks(set(sources))
     steps, cdp_note = _health_steps(results)
     print("\nRe-check after the manual step:")
@@ -1839,7 +1845,9 @@ def cmd_setup(argv: list[str]) -> int:
     if no_browser:
         print("3. Browser: skipped (--no-browser).")
     elif dry_run:
-        print("3. Browser: would start the scraping Chrome on-screen; skipped in --dry-run.")
+        print("3. Browser: would start the selected browser on-screen; skipped in --dry-run.")
+    elif camoufox_browser.enabled():
+        cmd_browser(["status"])
     else:
         from mcp_core.transport.chrome_cdp import start_browser
 

@@ -18,18 +18,19 @@ an attempt never runs longer than twice its timeout. The seconds come back
 only if the attempt really waited: a timeout still raises ``TimeoutError``,
 exactly as ``asyncio.wait_for`` does, and every caller keeps its own message.
 
-Nothing here knows about Chrome, Playwright or the budget: it is a deadline
-with a credit, and ``NavigationBudget.acquire`` is the only spender.
+The same credit can cover time spent starting a local browser. Neither wait
+raises the absolute cap on the attempt.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Run a browser attempt under one deadline and lend the wait for a navigation permit back to it.
-# SCOPE: The attempt deadline and its queue credit; no browser, no budget, no connector state.
-# DEPENDS: stdlib asyncio,collections.abc,contextvars,dataclasses,inspect,math,typing.
-# LINKS: M-ATTEMPT-DEADLINE; M-CDP-BUDGET; R-CDP-QUEUE-CREDIT.
+# PURPOSE: Run a browser attempt under one deadline and account for local waits.
+# SCOPE: The attempt deadline and its credit; no browser or connector state.
+# DEPENDS: stdlib asyncio,collections.abc,contextlib,contextvars,dataclasses,inspect,math,time,typing.
+# LINKS: M-ATTEMPT-DEADLINE; M-CAMOUFOX; M-CDP-BUDGET; R-CAMOUFOX; R-CDP-QUEUE-CREDIT.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # AttemptCredit: Carry the attempt's deadline, remaining credit and absolute 2x cap.
 # current_attempt_credit: Read the credit of the attempt running in this task, if any.
+# spend_attempt_credit: Account for a successful local browser startup.
 # bounded_attempt: Run one browser attempt under a finite timeout that the queue may extend up to 2x.
 # END_MODULE_MAP
 
@@ -38,11 +39,13 @@ from __future__ import annotations
 import asyncio
 import inspect
 import math
-from collections.abc import Awaitable
+import time
+from collections.abc import Awaitable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 
-__all__ = ["AttemptCredit", "bounded_attempt", "current_attempt_credit"]
+__all__ = ["AttemptCredit", "bounded_attempt", "current_attempt_credit", "spend_attempt_credit"]
 
 
 @dataclass
@@ -85,6 +88,27 @@ def current_attempt_credit() -> AttemptCredit | None:
     attempt around them, and nothing changes for them.
     """
     return _CREDIT.get()
+
+
+@contextmanager
+def spend_attempt_credit() -> Iterator[None]:
+    """Lend a successful local setup wait back to the current browser attempt."""
+    credit = current_attempt_credit()
+    if credit is None:
+        yield
+        return
+    deadline = float(credit.timeout.when() or 0)
+    started = time.monotonic()
+    credit.move_deadline(deadline + credit.left_s)
+    try:
+        yield
+    except BaseException:
+        credit.move_deadline(deadline)
+        raise
+    else:
+        extra = min(time.monotonic() - started, credit.left_s)
+        credit.left_s -= extra
+        credit.move_deadline(deadline + extra)
 
 
 async def bounded_attempt[T](attempt: Awaitable[T], timeout_s: float) -> T:

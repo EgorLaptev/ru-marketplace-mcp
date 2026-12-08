@@ -1,5 +1,35 @@
 # Authenticated transport: driving your own Chrome
 
+## Camoufox
+
+To try the Firefox-based browser tier from a checkout, install the optional
+dependency and browser, then set `MCP_BROWSER=camoufox` in the MCP server
+environment:
+
+```bash
+uv sync --all-packages --extra camoufox
+uv run --no-sync python -m camoufox fetch
+MCP_BROWSER=camoufox uv run --no-sync python scripts/live_check.py preflight
+```
+
+In PowerShell, set `$env:MCP_BROWSER = 'camoufox'` before the preflight or
+server command. From the checkout, launch the server with
+`uv run --no-sync marketplace-mcp`. The first browser call creates a dedicated
+profile. The optional `CAMOUFOX_PROFILE` variable points to a different
+dedicated profile.
+
+Tool calls run headless. Use `marketplace-mcp unblock <source>` to open a window
+for a manual site check or shopper login. The command closes Camoufox before
+running its recheck. Existing `tier_used` values containing `cdp` still identify
+the browser tier.
+`browser start` and `browser show` open the profile for a manual session and
+keep it open until you finish.
+
+Camoufox uses the native Firefox engine with the supplied host policy.
+`OZON_CHROME_COMPAT=windows` requires Chrome, so use the default `native` mode
+in a Camoufox session. Direct HTTP and official API requests keep their
+existing configuration.
+
 Some marketplaces refuse datacenter traffic outright. Ozon answers
 `composer-api.bx` with an endless 307 redirect loop; no amount of TLS impersonation
 clears it. The reliable answer is not a better fingerprint — it is to run the fetch

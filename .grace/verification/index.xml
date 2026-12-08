@@ -232,6 +232,12 @@
     <test file="packages/wb-connector/tests/test_helpers.py" name="test_cache_serves_a_repeated_validated_read" requirements="R-CACHE-VALIDATED" title="An agent walks the same SKU repeatedly; the second look must not re-hit WB." />
     <test file="packages/zdravcity-connector/tests/test_zdravcity.py" name="test_drift_response_never_cached" requirements="R-CACHE-VALIDATED" />
   </requirement>
+  <requirement id="R-CAMOUFOX" kind="requirement" state="tested">
+    <test file="packages/marketplace-connector/tests/test_unblock.py" name="test_camoufox_unblock_rechecks_after_the_manual_session" requirements="R-CAMOUFOX,R-CAMOUFOX.manual" />
+    <test file="packages/mcp-core/tests/test_camoufox_browser.py" name="test_local_startup_uses_the_attempts_existing_credit" requirements="R-CAMOUFOX,R-CAMOUFOX.startup-deadline" />
+    <test file="packages/mcp-core/tests/test_camoufox_browser.py" name="test_open_page_selects_camoufox_with_the_callers_host_policy" requirements="R-CAMOUFOX,R-CAMOUFOX.selection" />
+    <test file="packages/mcp-core/tests/test_camoufox_browser.py" name="test_real_camoufox_blocks_a_second_hop_before_network_dispatch" requirements="R-CAMOUFOX,R-CAMOUFOX.hosts" />
+  </requirement>
   <requirement id="R-CAPTURE-MUTATION" kind="requirement" state="tested">
     <test file="packages/aliexpress-connector/tests/test_capture_mutation.py" name="test_capture_equivalent" requirements="R-CAPTURE-MUTATION.equivalent" />
     <test file="packages/aliexpress-connector/tests/test_capture_mutation.py" name="test_capture_no_invented_price" requirements="R-CAPTURE-MUTATION.no-invented-price" />
@@ -449,6 +455,7 @@
   </requirement>
   <requirement id="R-CDP-REDIRECT-GUARD" kind="requirement" state="tested" gaps="G-NAV-HOSTS-REDIRECT-LOADS">
     <test file="packages/mcp-core/tests/sim/test_scenarios_more.py" name="test_s6_chained_same_host_then_foreign_redirect" requirements="R-CDP-REDIRECT-GUARD" title="S6: An allowed same-host 302 continues, then its second-hop 302 to a foreign host is blocked before dispatch." />
+    <test file="packages/mcp-core/tests/test_camoufox_browser.py" name="test_real_camoufox_blocks_a_second_hop_before_network_dispatch" requirements="R-CDP-REDIRECT-GUARD" />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_cleanup_that_hangs_does_not_hold_the_call" requirements="R-CDP-REDIRECT-GUARD" title="Real Chrome (sim S9): after a timed-out navigation Fetch.disable and detach may not answer; exit stays bounded." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_continues_an_allowed_hop_and_a_foreign_sub_frame" requirements="R-CDP-REDIRECT-GUARD" title="Allowed hosts and sub-frame documents pass untouched." />
     <test file="packages/mcp-core/tests/test_nav_guard.py" name="test_playwright_disables_the_interception_after_the_main_document" requirements="R-CDP-REDIRECT-GUARD" title="The interception is off once the main document answered." />

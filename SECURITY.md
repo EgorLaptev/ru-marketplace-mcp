@@ -52,6 +52,12 @@
 
 ## Единственная часть с реальным риском: уровень Chrome CDP
 
+В режиме `MCP_BROWSER=camoufox` Playwright запускает отдельный профиль
+Camoufox без порта CDP. До навигации проверяется запуск локального расширения,
+которое сверяет каждый HTTP(S)-переход основного документа с разрешёнными
+хостами инструмента. Для ручного входа используйте тот же выделенный профиль
+через `marketplace-mcp unblock <source>`.
+
 Из 51 площадки 30 работают чисто по анонимному HTTP и вообще не касаются Chrome
 (у Wildberries при `WB_DOM_FALLBACK=1` по умолчанию включён переход на Chrome
 при отказе API 403; `WB_DOM_FALLBACK=0` полностью отключает его). Три площадки
@@ -168,6 +174,12 @@ No. 363-FZ rules without fabricating FX rates (using explicit `eur_rub_rate`,
 `COMPARE_AUTO_CBR_FX=1`).
 
 ## The one part that carries real risk: the Chrome CDP tier
+
+With `MCP_BROWSER=camoufox`, Playwright starts a dedicated local Camoufox
+profile without a CDP port. Before navigation, the runtime verifies that the
+local extension is active. The extension checks every HTTP(S) main-document
+request against the tool's allowed hosts. Use `marketplace-mcp unblock
+<source>` for manual login in the dedicated profile.
 
 Out of 51 stores, 30 run purely over anonymous HTTP and never touch Chrome
 (Wildberries defaults to `WB_DOM_FALLBACK=1` on HTTP 403; set

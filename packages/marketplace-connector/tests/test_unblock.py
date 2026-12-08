@@ -124,6 +124,34 @@ def test_dry_run_without_names_exits_two(capsys):
     assert "needs source names" in capsys.readouterr().err
 
 
+@pytest.mark.req("R-CAMOUFOX", "R-CAMOUFOX.manual")
+def test_camoufox_unblock_rechecks_after_the_manual_session(monkeypatch, fake_browser):
+    from marketplace_connector import camoufox_cli
+
+    _, chrome = fake_browser
+    expected_page = ("ozon", unblock.UNBLOCK_PAGES["ozon"])
+    calls = []
+
+    def manual(pages, wait_s):
+        assert pages == [expected_page]
+        assert wait_s == 0
+        calls.append("manual")
+        return 0
+
+    def recheck(only):
+        assert only == {"ozon"}
+        calls.append("recheck")
+        return [("ozon", "success", "search:healthy", {"search": {"state": "healthy"}})]
+
+    monkeypatch.setenv("MCP_BROWSER", "camoufox")
+    monkeypatch.setattr(camoufox_cli, "manual_session", manual)
+    monkeypatch.setattr(cli, "_run_selfchecks", recheck)
+    monkeypatch.setattr(cli, "_probe_cdp", lambda: (True, "Camoufox: ready."))
+    assert cli.cmd_unblock(["ozon", "--wait", "0"]) == 0
+    assert calls == ["manual", "recheck"]
+    assert chrome == {"shown": [], "started": []}
+
+
 def test_auto_pick_takes_only_sources_with_a_wall_reason(monkeypatch, fake_browser, capsys):
     channel, _events = fake_browser
     calls: list[str] = []

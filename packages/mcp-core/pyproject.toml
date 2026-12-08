@@ -20,6 +20,7 @@ dependencies = [
 # needs `websockets` (already present transitively via fastmcp, declared here
 # so the fallback never depends on an undeclared transitive).
 cdp = ["playwright>=1.47", "websockets>=17.0.1"]
+camoufox = ["camoufox==0.5.9", "filelock>=3.16"]
 impersonate = ["curl-cffi>=0.8"]
 
 [build-system]

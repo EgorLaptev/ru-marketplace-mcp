@@ -73,6 +73,9 @@ dependencies = [
 [project.scripts]
 marketplace-mcp = "marketplace_connector.__main__:main"
 
+[project.optional-dependencies]
+camoufox = ["mcp-core[camoufox]"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

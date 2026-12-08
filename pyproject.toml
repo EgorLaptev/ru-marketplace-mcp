@@ -106,6 +106,9 @@ dependencies = [
     "marketplace-connector",
 ]
 
+[project.optional-dependencies]
+camoufox = ["marketplace-connector[camoufox]"]
+
 [project.urls]
 Homepage = "https://github.com/Vladimir-Human/ru-marketplace-mcp"
 Repository = "https://github.com/Vladimir-Human/ru-marketplace-mcp"

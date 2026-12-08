@@ -43,7 +43,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from mcp_core.errors import NotFoundError, TransportDownError, UpstreamTimeoutError
-from mcp_core.transport import chrome_cdp
+from mcp_core.transport import camoufox_browser, chrome_cdp
 from mcp_core.transport.chrome_cdp import PageLike
 
 Read = Callable[[PageLike], Awaitable[dict[str, Any]]]
@@ -502,7 +502,7 @@ async def read_with_handoff(
     if not hosts:
         raise ValueError("allowed_hosts is required")
     duration = _duration_s()
-    if not duration or not scope or chrome_cdp.HEADLESS:
+    if not duration or not scope or chrome_cdp.HEADLESS or camoufox_browser.enabled():
         async with chrome_cdp.open_page(url, wait_ms, allowed_hosts=hosts) as page:
             return await read(page), None
 

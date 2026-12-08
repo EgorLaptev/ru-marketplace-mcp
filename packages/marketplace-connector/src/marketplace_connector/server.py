@@ -282,9 +282,11 @@ def _cdp_health() -> dict[str, Any]:
     must still answer instead of taking the server down.
     """
     try:
-        from mcp_core.transport import chrome_cdp
+        from mcp_core.transport import camoufox_browser, chrome_cdp
 
-        return chrome_cdp.cdp_endpoint_status()
+        return (
+            camoufox_browser.installation_status() if camoufox_browser.enabled() else chrome_cdp.cdp_endpoint_status()
+        )
     except Exception as exc:
         log_event("marketplace.health_part_failed", part="cdp", error=f"{type(exc).__name__}: {str(exc)[:120]}")
         return {"reachable": False, "error": f"the CDP endpoint could not be read ({type(exc).__name__})"}

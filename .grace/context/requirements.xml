@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <requirements project="ru-marketplace-mcp" evidence="Repository source and documentation; static inspection only; tests and live services not run">
+  <requirement id="R-CAMOUFOX" status="accepted" source="Owner authorized the Chrome to Camoufox migration">
+    <says>When MCP_BROWSER=camoufox, the shared browser tier opens marketplace pages in a dedicated local Camoufox profile. It uses Playwright Firefox and the native browser executable without a runtime model or downloads. The operator clears challenges manually.</says>
+    <invariant id="R-CAMOUFOX.hosts" owner="M-CAMOUFOX" proof="real Camoufox loopback redirect test">The Firefox navigation guard is active before handing out a page, enforces the selector's host allowlist on every outgoing main-document HTTP(S) request and blocks a second-hop foreign redirect before dispatch.</invariant>
+    <invariant id="R-CAMOUFOX.selection" owner="M-CAMOUFOX,M-CHROME-CDP" proof="offline open_page selection regression">The shared navigation entry point uses Camoufox when selected, carrying the caller's exact host policy.</invariant>
+    <invariant id="R-CAMOUFOX.startup-deadline" owner="M-CAMOUFOX,M-ATTEMPT-DEADLINE" proof="offline deadline regression">Successful startup borrows the time spent waiting for the local browser from the existing attempt credit. The total deadline stays within the existing twice-timeout cap.</invariant>
+    <invariant id="R-CAMOUFOX.manual" owner="M-CAMOUFOX-CLI,M-MARKETPLACE" proof="offline unblock command regression">Unblock opens the selected Camoufox profile for the operator and rechecks the requested sources once the manual session has closed.</invariant>
+  </requirement>
   <requirement id="R-CAPTURE-MUTATION" status="accepted" source="Owner brief-p21-job1.md and brief-p21-job1-rebrief.md, plan item P2-1, 2026-11-17">
     <says>Capture-mutation gate over each shape_reference parser and its committed fixtures: m1 preserves output; m2-m4 keep known items' own price fields or None, while fallback prices must be amounts from the clean capture/output. Empty ids are unknown. Only documented errors are allowed.</says>
     <invariant id="R-CAPTURE-MUTATION.equivalent" owner="M-CAPTURE-MUTATION" proof="offline seeded committed-fixture parser tests">m1 whitespace, attribute order, unrelated nodes → identical output.</invariant>

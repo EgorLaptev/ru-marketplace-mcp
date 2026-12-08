@@ -75,7 +75,7 @@ import sys
 import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, nullcontext
 from pathlib import Path
 from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit, urlunsplit
@@ -85,7 +85,7 @@ from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
 from mcp_core.redact import redact_error_text
-from mcp_core.transport import cdp_port, nav_guard
+from mcp_core.transport import camoufox_browser, cdp_port, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
@@ -102,11 +102,7 @@ except ImportError:  # pragma: no cover - exercised only without the cdp extra
 
 
 class PageLike(Protocol):
-    """What the connectors actually use from an opened tab.
-
-    Both a Playwright ``Page`` and the raw-CDP fallback page satisfy it, which
-    is what lets ``open_page`` fall back transparently.
-    """
+    """The interface shared by Playwright and raw-CDP pages."""
 
     @property
     def url(self) -> str: ...
@@ -626,10 +622,10 @@ def _hide_chrome_windows() -> None:
 
 
 def cdp_setup_hint() -> str:
-    """Platform-appropriate one-liner for getting CDP running."""
-    if sys.platform == "win32":
-        return "run scripts/start_chrome_cdp.ps1 (PowerShell)"
-    return "run scripts/start_chrome_cdp.sh"
+    """Setup hint for the selected browser."""
+    if camoufox_browser.enabled():
+        return "run marketplace-mcp browser status to check Camoufox"
+    return f"run scripts/start_chrome_cdp.{'ps1 (PowerShell)' if sys.platform == 'win32' else 'sh'}"
 
 
 class _CdpConnectTimeout(TransportDownError, RuntimeError):
@@ -731,6 +727,8 @@ class NavBlocked(RuntimeError):
 
 async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
     """Health-check the CDP session for diagnostics without raising."""
+    if camoufox_browser.enabled():
+        return await camoufox_browser.probe()
     state = (await asyncio.to_thread(_probe_active_cdp)).state
     result: dict[str, object] = {"host": CDP_HOST, "port": CDP_PORT, "is_loopback": CDP_IS_LOOPBACK}
     if state is CdpPortState.HELD:
@@ -2086,15 +2084,20 @@ async def _playwright_page(
     wait_for_dom_parsed: bool = False,
     allowed_hosts: Collection[str] | None = None,
 ) -> AsyncIterator[Page]:
+    use_camoufox = camoufox_browser.enabled()
     if ozon_windows_compat:
         _validate_ozon_compat_url(url)
+        if use_camoufox:
+            raise TransportDownError("OZON_CHROME_COMPAT=windows requires Chrome. Use native mode with Camoufox.")
     timeout_ms = _navigation_timeout_ms(navigation_timeout_ms)
-    async with get_context() as ctx:
-        page = await asyncio.wait_for(_new_tab(ctx), timeout=_TAB_OP_TIMEOUT_S)
+    browser_context = camoufox_browser.marketplace_context(allowed_hosts or ()) if use_camoufox else get_context()
+    async with browser_context as ctx:
+        page = await asyncio.wait_for(ctx.new_page() if use_camoufox else _new_tab(ctx), timeout=_TAB_OP_TIMEOUT_S)
         compat_session = None
         owned_target_id = ""
         try:
-            owned_target_id = await _playwright_target_id(ctx, page)
+            if not use_camoufox:
+                owned_target_id = await _playwright_target_id(ctx, page)
             if ozon_windows_compat:
                 compat_session = await asyncio.wait_for(ctx.new_cdp_session(page), timeout=_RAW_CONNECT_TIMEOUT_S)
                 version = await asyncio.wait_for(
@@ -2106,7 +2109,10 @@ async def _playwright_page(
                 )
             wait_until: Literal["commit", "domcontentloaded"] = "commit" if wait_for_dom_parsed else "domcontentloaded"
             deadline = asyncio.get_running_loop().time() + timeout_ms / 1000
-            async with nav_guard.playwright_guard(ctx, page, allowed_hosts=allowed_hosts):
+            guard = (
+                nullcontext() if use_camoufox else nav_guard.playwright_guard(ctx, page, allowed_hosts=allowed_hosts)
+            )
+            async with guard:
                 resp = await _goto_playwright(
                     page, url, wait_until=wait_until, timeout_ms=timeout_ms, wait_for_dom_parsed=wait_for_dom_parsed
                 )
@@ -2139,11 +2145,12 @@ async def _playwright_page(
                     raise TimeoutError(_UNPARSED_MSG) from exc
             if wait_ms > 0:
                 await page.wait_for_timeout(wait_ms)
-            if STEALTH and sys.platform in ("win32", "darwin"):
+            if not use_camoufox and STEALTH and sys.platform in ("win32", "darwin"):
                 await asyncio.to_thread(_hide_chrome_windows)
             yield page
         finally:
-            await _close_playwright_tab(ctx, page, owned_target_id, compat_session)
+            if not use_camoufox:
+                await _close_playwright_tab(ctx, page, owned_target_id, compat_session)
 
 
 def _check_final_host(url: str, allowed_hosts: Collection[str]) -> None:
@@ -2181,14 +2188,7 @@ async def open_page(
     ozon_windows_compat: bool = False,
     wait_for_dom_parsed: bool = False,
 ) -> AsyncIterator[PageLike]:
-    """Open a tab on ``url`` in the operator's Chrome, yield it, then close it.
-
-    Enforces http(s) scheme + explicit ``allowed_hosts`` (before open and after
-    redirects), acquires a host/global ``navigation_budget`` permit for the
-    navigation phase (releasing before yield), rechecks 401/403 once, raises
-    ``NavBlocked`` on failed main-document statuses, and falls back to raw CDP
-    when Playwright attach times out.
-    """
+    """Open an owned tab under the explicit host policy and navigation budget."""
     low = (url or "").strip().lower()
     if not (low.startswith("http://") or low.startswith("https://")):
         raise ValueError("open_page refuses a non-http(s) URL (scheme guard)")

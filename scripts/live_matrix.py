@@ -156,9 +156,9 @@ def _commit() -> str | None:
 
 
 async def _chrome_major() -> int | None:
-    from mcp_core.transport import chrome_cdp
+    from mcp_core.transport import camoufox_browser, chrome_cdp
 
-    if not chrome_cdp.CDP_IS_LOOPBACK:
+    if camoufox_browser.enabled() or not chrome_cdp.CDP_IS_LOOPBACK:
         return None
     try:
         # This local version read neither navigates nor autostarts nor books a request.

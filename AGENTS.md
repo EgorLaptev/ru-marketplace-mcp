@@ -61,8 +61,8 @@ These rules win over older guidance in other files; report a conflict instead of
 
 ## Live runs
 
-- Only on the owner's machine with the owner's Chrome. There is no limit on runs a day: the budget below and each source's own answer protect the sites and the owner's browser. After `rate_limited` or a refusal page, call that source again only after its `retry_after_s`; `live_check.py` keeps that pause across commands and refuses an earlier request.
-- Always through `scripts/live_check.py`. Its preflight checks writable temp space, the Playwright driver and a bare CDP connect, and on Windows moves TEMP into the repo or switches to system Node by itself; no manual workarounds.
+- Only on the owner's machine with the owner's dedicated browser profile. Chrome and Camoufox are authorized for the migration. There is no limit on runs a day: the budget below and each source's own answer protect the sites and the owner's browser. After `rate_limited` or a refusal page, call that source again only after its `retry_after_s`; `live_check.py` keeps that pause across commands and refuses an earlier request.
+- Always through `scripts/live_check.py`. Its preflight checks writable temp space, the Playwright driver and the chosen browser without marketplace traffic. On Windows it moves TEMP into the repo or switches to system Node by itself if needed; no manual workarounds.
 - `live_check.py preflight` runs those setup checks alone (no request). `live_check.py matrix [--only a,b] [--skip c]` measures each source once (a fixed-query listing and its first card) and appends whitelisted rows to the gitignored `.live-history.jsonl`; it runs on demand only, never on a schedule.
 - `scripts/live_budget.py` counts outgoing marketplace requests, not tool calls: 40 per run, 8 per source, at least 3 s between requests to one source. Screenshot navigations are booked in the same ledger.
 - Before every call read the ledger. A call that would take the run past 36 requests or a source past 7 is skipped, recorded as `skipped: budget` and carried to the next run. Count each call at its measured cost (1 until measured; an Ozon search costs 3).

@@ -22,10 +22,10 @@ with whitelisted local history and a previous-release diff; any recorded states
 exit 0, whole-run budget refusal exits 3. Matrix defaults
 CHROME_CHALLENGE_HANDOFF_S=0 if unset and suppresses raw diagnostics.
 Before call/matrix/doctor install any budget hooks or import connectors,
-preflight verifies writable temp space, the Playwright driver and a
-bare CDP attachment. It repairs TEMP/TMP or selects system Node when needed;
-it never navigates or starts Chrome. Setup failure exits 4 without spending a
-ledger entry.
+preflight verifies writable temp space, the Playwright driver and the chosen
+browser. It repairs TEMP/TMP or selects system Node when needed. It connects to
+Chrome or starts an isolated Camoufox preflight profile without navigating to a
+marketplace. Setup failure exits 4 without spending a ledger entry.
 
 Exit codes, and why 4 is separate: 0 the command ran (for doctor, everything
 healthy), 1 doctor's drift alarm, 2 doctor's acknowledged blocked/inconclusive
@@ -175,6 +175,11 @@ async def _check_driver() -> _PreflightResult:
 
 
 async def _probe_cdp() -> None:
+    from mcp_core.transport import camoufox_browser
+
+    if camoufox_browser.enabled():
+        await camoufox_browser.preflight()
+        return
     from mcp_core.transport.chrome_cdp import CDP_URL
     from playwright.async_api import async_playwright
 
@@ -235,6 +240,12 @@ async def _check_cdp() -> _PreflightResult:
         except Exception as exc:
             failure = exc
     reason = type(failure).__name__
+    from mcp_core.transport import camoufox_browser
+
+    if camoufox_browser.enabled():
+        from mcp_core.errors import TransportDownError
+
+        return _PreflightResult("failed", str(failure) if isinstance(failure, TransportDownError) else reason)
     if _artifact_failure(failure):
         commands = f"{_temp_command(REPO_ROOT / '.tmp' / 'live')}; {_node_command(shutil.which('node'))}"
         return _PreflightResult("failed", f"{reason}; run: {commands}")
@@ -258,7 +269,10 @@ async def _preflight() -> bool:
     print(f"preflight temp: {temp.status}" + (f"; {temp.detail}" if temp.detail else ""), file=sys.stderr)
     if temp.status == "failed":
         return False
-    for name, check in (("driver", _check_driver), ("cdp", _check_cdp)):
+    from mcp_core.transport import camoufox_browser
+
+    browser_label = "camoufox" if camoufox_browser.enabled() else "cdp"
+    for name, check in (("driver", _check_driver), (browser_label, _check_cdp)):
         result = await check()
         print(f"preflight {name}: {result.status}" + (f"; {result.detail}" if result.detail else ""), file=sys.stderr)
         if result.status == "failed":
