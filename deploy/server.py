@@ -1,4 +1,4 @@
-"""Timeweb entry point for the private marketplace MCP server."""
+"""Docker entry point for the private marketplace MCP server."""
 
 import os
 from urllib.parse import quote, urlsplit

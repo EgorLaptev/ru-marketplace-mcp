@@ -125,7 +125,7 @@ COPY --from=builder --chown=app:app /app/packages /app/packages
 # need a second look. A container with the servers but not the skills runs
 # 53 MCP endpoints nothing knows how to use.
 COPY --chown=app:app skills/ /app/skills/
-COPY --chown=app:app deploy/timeweb.py /app/timeweb.py
+COPY --chown=app:app deploy/server.py /app/server.py
 
 # Put the venv on PATH so the console scripts (wb-mcp, ozon-mcp, ...) resolve
 # directly, and keep Python from writing .pyc files or buffering stdout/stderr.
@@ -133,14 +133,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-# HTTP transport is the only mode that makes sense in a detached container:
-# stdio needs a client attached to this process's stdin/stdout, which nothing
-# is. Bind to 0.0.0.0 so the port is reachable from OUTSIDE the container —
-# the container boundary plus a locked-down published port is the perimeter
-# here, NOT the in-process bind host. Publish this to 127.0.0.1 on the host
-# (see docker-compose.yml). Pass MCP_HTTP_AUTH_TOKEN and MCP_HTTP_TENANT_ID at
-# launch; both are required for this bind. Use a TLS reverse proxy for remote
-# access. Each process and browser profile belongs to one tenant.
+# Bind inside the container and terminate HTTPS at the reverse proxy.
+# The default server uses GitHub OAuth. Standalone MCP entry points in
+# docker-compose.yml require MCP_HTTP_AUTH_TOKEN and MCP_HTTP_TENANT_ID.
 ENV MCP_TRANSPORT=http \
     MCP_HTTP_HOST=0.0.0.0 \
     MCP_HTTP_PORT=8000 \
@@ -150,7 +145,7 @@ USER app
 
 EXPOSE 8000
 
-# This branch defaults to the private OAuth marketplace server for Timeweb.
+# The default server uses GitHub OAuth. See deploy/README.md.
 # Docker Compose can still override the command with any upstream entry point.
-# Set the Timeweb health check to /health.
-CMD ["python", "/app/timeweb.py"]
+# Use /health for the container health check.
+CMD ["python", "/app/server.py"]

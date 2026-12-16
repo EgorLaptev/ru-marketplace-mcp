@@ -2,7 +2,7 @@ name: Publish Marketplace MCP image
 
 on:
   push:
-    branches: [timeweb]
+    branches: [main]
 
 permissions:
   contents: read

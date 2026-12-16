@@ -1,8 +1,9 @@
-# Marketplace MCP в Timeweb App Platform
+# Marketplace MCP в Docker
 
-1. Создайте отдельное приложение. Для GitHub Container Registry укажите namespace `EgorLaptev`, образ `ru-marketplace-mcp` и тег из [сборки ветки timeweb](https://github.com/EgorLaptev/ru-marketplace-mcp/actions/workflows/publish-timeweb-image.yml). Для подключения реестра используйте GitHub PAT (classic) с правом `read:packages`. Если Timeweb подключён к GitHub как к источнику кода, можно выбрать репозиторий `EgorLaptev/ru-marketplace-mcp`, ветку `timeweb` и тип Dockerfile. Dockerfile лежит в корне. Порт контейнера — `8000`, путь проверки состояния — `/health`, если это поле доступно.
-2. Возьмите адрес нового приложения с дашборда. В GitHub создайте отдельное OAuth App. В поле Homepage URL укажите HTTPS-адрес приложения, а в поле Authorization callback URL укажите этот же адрес с путём `/auth/callback`. Если Timeweb выдаёт адрес после попытки создания, сохраните переменные и повторите деплой после получения адреса.
-3. Задайте переменные приложения в Timeweb.
+1. Соберите образ из корня репозитория командой `docker build -t marketplace-mcp .` или возьмите готовый образ `ghcr.io/egorlaptev/ru-marketplace-mcp:<SHA>`. Тег совпадает с полным хешем коммита из [сборки ветки main](https://github.com/EgorLaptev/ru-marketplace-mcp/actions/workflows/publish-image.yml).
+2. Настройте внешний HTTPS-адрес для порта контейнера `8000`. Например, для обратного прокси на том же сервере опубликуйте порт на `127.0.0.1:8000`.
+3. Создайте GitHub OAuth App. В поле Homepage URL укажите HTTPS-адрес приложения, а в Authorization callback URL — тот же адрес с путём `/auth/callback`.
+4. Передайте переменные окружения при запуске контейнера. По умолчанию Docker запускает [deploy/server.py](server.py).
 
 | Имя | Значение |
 | --- | --- |

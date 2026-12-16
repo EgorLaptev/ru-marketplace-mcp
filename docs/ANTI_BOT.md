@@ -763,7 +763,7 @@ hand.
 ## Cian (added 2026-09-09)
 
 Real estate, not a marketplace — but the same doctrine applies and the probe
-came out unusually clean. Probed from a datacenter egress (VPN, Timeweb DE) on
+came out unusually clean. Probed from a datacenter egress (VPN, Germany) on
 2026-09-09, first with plain HTTP and then through the operator's Chrome.
 
 **Plain HTTP (question 1):** everything is 403 — the search page, the offer
