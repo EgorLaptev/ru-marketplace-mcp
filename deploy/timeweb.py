@@ -6,10 +6,9 @@ from urllib.parse import quote, urlsplit
 import httpx
 import uvicorn
 from fastmcp.server.auth import AccessToken, OAuthProxy, TokenVerifier
+from mcp_core.runtime import install_tool_error_middleware
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
-
-from mcp_core.runtime import install_tool_error_middleware
 
 
 def create_app():
@@ -28,9 +27,7 @@ def create_app():
     client_id = os.environ["MARKETPLACE_GITHUB_CLIENT_ID"].strip()
     client_secret = os.environ["MARKETPLACE_GITHUB_CLIENT_SECRET"].strip()
     owner_id = os.environ["MARKETPLACE_GITHUB_USER_ID"].strip()
-    if not client_id or not client_secret or not (
-        owner_id.isascii() and owner_id.isdecimal() and int(owner_id) > 0
-    ):
+    if not client_id or not client_secret or not (owner_id.isascii() and owner_id.isdecimal() and int(owner_id) > 0):
         raise ValueError("GitHub OAuth requires a client ID, secret and numeric owner ID")
 
     class GitHubOwnerVerifier(TokenVerifier):
@@ -81,6 +78,8 @@ def create_app():
 
 if __name__ == "__main__":
     uvicorn.run(
-        create_app(), host="0.0.0.0", port=int(os.environ.get("MCP_HTTP_PORT", "8000")),
+        create_app(),
+        host="0.0.0.0",
+        port=int(os.environ.get("MCP_HTTP_PORT", "8000")),
         access_log=False,
     )
