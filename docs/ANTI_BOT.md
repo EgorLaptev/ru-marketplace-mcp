@@ -25,8 +25,8 @@ does the page's wording prove that a VPN is present. The opt-in
 [CDP_SETUP.md](CDP_SETUP.md#optional-ozon-compatibility-on-linux); native identity
 remains the default. No account login or CAPTCHA solving was needed in this check.
 
-WB's API can also return 403 while rendered search/cards remain readable. For that
-case use `WB_TRANSPORT=dom` or the existing API-to-DOM fallback. During WB's
+WB's API can also return HTTP 401/403/498 or an edge HTML wall while rendered
+search/cards remain readable. For that case use `WB_TRANSPORT=dom` or the existing API-to-DOM fallback. During WB's
 automatic browser check a reload can destroy Playwright's execution context;
 the DOM renderer reopens the page once for that specific navigation race and
 repeats readiness, status and host checks with the normal polite gap. An actual
@@ -49,6 +49,51 @@ network, OS or session.
 | DNS | ❌ 401 | Qrator JS proof-of-work | ✅ via your Chrome |
 | Citilink | ❌ 429 | Qrator rate block | ✅ via your Chrome |
 | AliExpress | ❌ x5sec challenge | x5sec; search works in a real Chrome | ✅ via your Chrome |
+| Cian (`cian.ru`) | ❌ WAF by IP | WAF blocks plain HTTP; in-browser `api.cian.ru` JSON works in Chrome | ✅ via your Chrome |
+| Regard (`regard.ru`) | ✅ works | none observed (anonymous HTTP) | ✅ |
+| CompDay (`compday.ru`) | ✅ works | none observed (anonymous HTTP; cash on search, card on card) | ✅ |
+| 28bit (`28bit.ru`) | ✅ works | none observed (anonymous HTTP; cash-only retail) | ✅ |
+| M.Video | ✅ works (anonymous HTTP BFF + 7 region/guest cookies) | none observed | ✅ |
+| Eldorado | ✅ works (anonymous HTTP single-fetch `.data`) | none observed | ✅ |
+| Price.ru | ✅ works | DDoS-Guard (dormant at polite pace) | ✅ |
+| Youla | ✅ works | none observed (GraphQL + v1 JSON) | ✅ |
+| KNS | ✅ works | none observed (anonymous HTML) | ✅ |
+| NIX | ✅ works | none observed (FastSearch JSON + cp1251 HTML + live `goods.php?view=offers` hydration) | ✅ |
+| OnlineTrade | ❌ ServicePipe wall | ServicePipe (`/xpvnsulc/` / `js-challenge-loader`) | ✅ via your Chrome |
+| VkusVill (`vkusvill.ru`) | ✅ works | Qrator (dormant on search at 1.5s polite pace; card pages may still hit a Qrator access check → `challenge_required`; HTTP 429 honours `Retry-After` cooldowns) | ✅ |
+| Globus (`www.globus.ru`) | ✅ works | none observed (anonymous Next.js SSR `__NEXT_DATA__`; `online.globus.ru` 301 → `www.globus.ru`) | ✅ |
+| Magnit (`magnit.ru`) | ✅ works (anonymous HTTPS `webgate/v2` JSON) | ServicePipe (`x-sp-crid`, dormant at 1.5s polite pace) | ✅ |
+| Lenta (`lenta.com`) | ❌ 401 Qrator (`/__qrator/qauth.js`) | Qrator JS proof-of-work (auto-clears in ~4s in Chrome, no login; in-page `api-gateway/v1/catalog/items` JSON) | ✅ via your Chrome |
+| Auchan (`auchan.ru`) | ✅ works (anonymous `/v1/` JSON API; HTML storefront is Qrator 401) | Qrator on HTML pages only; `/v1/search` & `/v1/catalog/product-detail` open at polite pace | ✅ |
+| Metro (`online.metro-cc.ru`) | ✅ works (anonymous `supergraph.metro-cc.ru/graphql`) | none observed on Supergraph (root alias limit=1); HTML `/products/` self-307 avoided via GraphQL | ✅ |
+| Pyaterochka (`5ka.ru`, `5d.5ka.ru`) | ❌ ServicePipe JS wall / 403 on `5d.5ka.ru` | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; warm Chrome CDP renders SSR `#__NEXT_DATA__` v2 stores (`/xpvnsulc/` → `ChallengeRequiredError`) | ✅ via your Chrome |
+| Perekrestok (`www.perekrestok.ru`) | ❌ ServicePipe JS wall (~1.8 KB) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; warm Chrome CDP serves same-origin `/api/customer/1.4.1.0/catalog/product/*` JSON | ✅ via your Chrome |
+| Azbuka Vkusa (`av.ru`) | ❌ ServicePipe / HTTP 450 | ServicePipe JS loader (`/exhkqyad`, `/xpvnsulc/`) + HTTP 450 on `/robots.txt` for anonymous HTTP; warm Chrome CDP serves SSR `#__NUXT_DATA__` at `/search?freeText=` and OCC JSON at `/occ/api/products/<code>` | ✅ via your Chrome |
+| Dixy (`dixy.ru`) | ❌ 403 QRATOR on listing API | QRATOR returns HTTP 403 on anonymous `/ajax/listing-json.php`; warm Chrome CDP serves paginated JSON listing & SSR `module.initElementData` on `/product/<slug>/` | ✅ via your Chrome |
+| Yandex Lavka (`lavka.yandex.ru`) | ✅ works (anonymous HTTP + CSRF bootstrap) | SmartCaptcha (dormant at polite `min_gap=3.5s` pace); anonymous guest `GET /` yields CSRF tokens for `/api/v1/providers/*` | ✅ |
+| Yandex Eda Retail (`eda.yandex.ru`) | ⚠️ search ✅ anonymous HTTP / card ❌ 403 `x-yandex-captcha` | Retail multi-store/single-store search works over anonymous HTTP (`business="shop"`); `/api/v2/menu/product` requires warm Chrome CDP same-origin `fetch()` | ✅ search HTTP / card via your Chrome |
+| O'KEY (`okeydostavka.ru`) | ❌ defunct (`301` → `lenta.com`) | Domain retired after 2026 Lenta acquisition (`okmarket.ru` → `lenta.com/?web_platform=okey_web`; `api.okeydostavka.ru` TCP reset) | ❌ merged into Lenta |
+| Eurospar / SPAR (`myspar.ru`) | ❌ Variti CAPTCHA | `Variti/0.9.3a` 307/403 + interactive CAPTCHA («Пожалуйста, заполните КАПЧУ») in clean Chrome CDP | ❌ not shipped |
+| Yarche! (`yarcheplus.ru`) | ❌ store shut down (HTTP 527) | Online store closed on 2026-11-01 (`Server: Angie`, static closure notice; `api.yarcheplus.ru` unreachable) | ❌ defunct online |
+| Samokat (`samokat.ru`, `api-web.samokat.ru`) | ❌ ServicePipe wall (`needs_human`) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) blocks anonymous HTTP; in warm Chrome CDP fresh navigation redirects to `/xpvnsulc/` rotated-image CAPTCHA (`rndcaptcha`) and in-page `fetch()` to `api-web.samokat.ru` fails with CORS/ServicePipe block | ❌ not shipped |
+| Kuper / SberMarket (`kuper.ru`, `web.kuper.ru`) | ❌ ServicePipe wall (`needs_human`) | ServicePipe JS loader (`servicepipe.tech`, `x-sp-crid`) & 403 HTML block anonymous HTTP; in warm Chrome CDP `kuper.ru` redirects through `web.kuper.ru` straight to `/xpvnsulc/` and subsequent same-origin `/api/v3/*` fetches return HTTP 403 ServicePipe HTML | ❌ not shipped |
+| Ютека (`uteka.ru`) | ✅ works (anonymous Nuxt 3 SSR `__NUXT_DATA__`) | DDoS-Guard (dormant at polite pace) | ✅ |
+| Здравсити (`zdravcity.ru`) | ✅ works (anonymous Next.js SSR `__NEXT_DATA__`) | DDoS-Guard (dormant at polite pace) | ✅ |
+| ЕАПТЕКА (`eapteka.ru`) | ✅ works (anonymous Bitrix SSR + `data-oldma-offer`) | nginx (no anti-bot wall observed) | ✅ |
+| Аптека.ру (`apteka.ru`) | ❌ 302 → `err.apteka.ru/432` / API HTTP 432 | Qrator TLS/browser gate (clears in real Chrome, no login/CAPTCHA) | ✅ via your Chrome |
+| Читай-город (`chitai-gorod.ru`) | ✅ works (anonymous HTTP JSON:API + guest cookie from `HEAD /`) | DDoS-Guard (dormant at polite pace) | ✅ |
+| Петрович (`petrovich.ru`) | ❌ 401 Qrator / 406 API session | Qrator JS proof-of-work (auto-clears in Chrome, no login) | ✅ via your Chrome |
+| ВсеИнструменты (`www.vseinstrumenti.ru`) | ❌ 403 ServicePipe JS shell / 307 `robots.txt` | ServicePipe (`x-sp-crid`, `/exhkqyad`, `/xpvnsulc/`) | ✅ via your Chrome |
+| Золотое Яблоко (`goldapple.ru`) | ❌ JS device-check (`200` ~19.6 KB) & `403` `#c8df34` on API | JS device check + nginx `#c8df34` WAF (POST search/card v3 blocked; same-origin GET `autocomplete` & `product-card/base` open in warm Chrome CDP, burst-paced `>= 4s`) | ✅ via your Chrome |
+| DOM Лента / ex-OBI (`new.domlenta.ru`; `obi.ru` rebranded) | ✅ works (`new.domlenta.ru` anonymous HTTP) | `obi.ru` returns HTTP 202 empty on `/` and HTTP 301 → `domlenta.ru` (QRATOR 401 on `domlenta.ru`), while live storefront `new.domlenta.ru` answers HTTP 200 anonymously on `POST /api/v1/catalog/offers:search/` (`filter.region_id` + `filter.query` + UUID `device_id`, `min_gap=3.5s`) | ✅ |
+| Бауцентр (`baucenter.ru`) | ✅ works (anonymous HTTP Next.js SSR) | DDoS-Guard dormant at polite `min_gap=3.5s` pace; anonymous GET `/search/?query=...` and `/product/.../` serve full `__NEXT_DATA__` (SSR card carries `price=0`, merged with exact-article search for live dual-unit pricing) | ✅ |
+| Максидом (`www.maxidom.ru`) | ✅ works (anonymous HTTP Bitrix SSR) | Yandex SmartCaptcha script preloaded dormant on healthy SSR pages (`min_gap=3.5s`); anonymous GET `/search/catalog/?q=...` and `/catalog/<section>/<code>/` work cleanly (active `/showcaptcha` raises `ChallengeRequiredError`) | ✅ |
+| Лемана ПРО (`lemanapro.ru`) | ❌ 401 QRATOR on plain HTTP | QRATOR (`/__qrator/qauth.js`, HTTP 401, 265 B) blocks anonymous HTTP; warm Chrome CDP serves full `window.INITIAL_STATE["plp"]` and `window.INITIAL_STATE["pdp"]` (`min_gap=3.5s`, `wait_for_dom_parsed=False`) | ✅ via your Chrome |
+| Plati.market / Plati.ru (`plati.market`, `api.digiseller.com`) | ✅ works (anonymous Digiseller JSON API) | DDoS-Guard on storefront HTML (dormant at polite pace); `api.digiseller.com` JSON API open anonymously | ✅ |
+| GGSel (`ggsel.net`, `api.ggsel.com`) | ✅ works (anonymous JSON API) | Qrator on storefront HTML (dormant at polite pace); `api.ggsel.com` JSON API open anonymously | ✅ |
+| WMCentre (`wmcentre.net` → `wmcentre.su`) | ✅ works (anonymous SSR HTML) | DDoS-Guard (dormant at polite pace); `wmcentre.net` 302-redirects to `wmcentre.su` | ✅ |
+| FunPay (`funpay.com`) | ✅ works (anonymous HTTP SSR + `POST /games/promoFilter`) | none observed (`nginx`) | ✅ |
+| Playerok (`playerok.com`, `api.playerok.com`) | ✅ works (anonymous HTTP `POST api.playerok.com/v1/catalog/items` + `POST /graphql`) | DDoS-Guard (dormant at polite pace) | ✅ |
 
 A second live run in July 2026 confirmed all four CDP sources on the maintainer's
 own machine — a Russian residential IP, a logged-in Chrome over CDP — and it
@@ -165,7 +210,7 @@ The real trap here was not anti-bot but a **stale index**:
 
 #### When the API refuses: rendered pages (`WB_TRANSPORT=dom`)
 
-Measured 2026-09-30 from a residential Moscow address (MTS), Windows, Claude
+Measured 2026-09-30 from the owner's machine (Russian residential ISP), Windows, Claude
 Desktop, CDP Chrome in a clean profile that had passed WB's own browser check:
 `card.wb.ru`, `search.wb.ru` and `catalog.wb.ru` answered 403 to httpx, to
 curl_cffi impersonation, and to a real Chrome navigating to them; the site's
@@ -194,9 +239,14 @@ Chrome` in `meta.warnings`. Only a refusal falls back: 429 (wait it out), networ
 errors and timeouts, parser drift and bad requests keep their existing errors. The
 tool makes one API attempt and at most one DOM attempt; if the DOM path fails too,
 its error type is kept and its message names the API refusal. `WB_DOM_FALLBACK=0`
-restores the API-only behaviour. With the fallback on, `marketplace-mcp doctor`
-says the tools switch by themselves and that `WB_TRANSPORT=dom` makes doctor check
-the rendered path too.
+keeps calls API-only: on `search.wb.ru` v9, HTTP 401, 403 or 498 or an HTTP 200
+HTML wall ends the read immediately as `transport_down` before any secondary HTTP
+attempt, legacy `search-goods` ID/card lookup, or browser launch (a 429 keeps its
+cooldown, and ordinary 5xx/network recovery remains). The CLI `search_v9` selfcheck
+probe uses this same strict read and reports a refusal as `inconclusive` /
+`transport_down` instead of JSON `drift` / `parse_error`. With the fallback on,
+`marketplace-mcp doctor` says the tools switch by themselves and that
+`WB_TRANSPORT=dom` makes doctor check the rendered path too.
 
 With `WB_TRANSPORT=dom`, `marketplace-mcp doctor` also checks the rendered paths:
 its `card` and `search_v9` checks open two pages in the operator's Chrome (the
@@ -288,8 +338,14 @@ The working answer is not a better fingerprint but a different vantage point: ru
 the fetch **inside a browser the operator already logged into**, over the DevTools
 Protocol. That is tier 2. Setup and threat model: [CDP_SETUP.md](CDP_SETUP.md).
 
-Ozon's seller pages were spiked for v1.1.0 and deliberately left out — see
-[the seller-details refusal](#the-ozon-seller-details-refusal-v110).
+Ozon's seller pages were spiked for v1.1.0 and originally left out — see
+[the seller-details refusal](#the-ozon-seller-details-refusal-v110). As of v3.1.0,
+`ozon_seller(seller_id)` reads public seller legal disclosures via
+`/modal/shop-in-shop-info?seller_id=<id>` (over the same two-tier transport), and
+setting `OZON_API_MODE=web` together with `OZON_OPEN_CARD_SKU=<sku>` opts
+`ozon_card` and `ozon_seller` into reading one already-open product tab and its
+public «О магазине» tooltip on loopback Chrome without navigation, clicks, or HTTP
+fallback (`tier_used: cdp_open_card`).
 
 ### Avito — hard IP firewall, workable API behind it
 
@@ -609,10 +665,14 @@ because the entire point of a seller lookup is telling an official brand store f
 a lookalike reseller. Confidence without verification is the failure mode this
 project refuses.
 
-**What exists instead:** the verified URL template and the live-verification steps
-are in `RELEASE_CHECKLIST.md`, for an operator on a Russian residential IP or with the
-CDP tier available. If the payload confirms, the tool is a small addition on top of
-the existing two-tier fetch. Until then there is no `ozon_seller`.
+**Later update (v3.1.0):** `ozon_seller(seller_id)` now ships on top of the shared
+two-tier transport (`/modal/shop-in-shop-info?seller_id=<id>`, parsing only
+explicitly labelled legal names and format-checked INN/KPP/OGRN/OGRNIP/foreign
+codes, never caching raw disclosures), alongside the opt-in open-tab snapshot
+(`OZON_API_MODE=web` + `OZON_OPEN_CARD_SKU`) that reads the public «О магазине»
+tooltip directly from an already-open product tab without navigation. Offline
+modal examples remain synthetic until a scrubbed live modal capture is pinned
+with provenance (`G-OZON-SELLER-LIVE`).
 
 For the same reason, `wb_questions` **did** ship in v1.1.0: its endpoint was
 verified across six products from this same datacenter IP before a line of it was
@@ -630,8 +690,7 @@ distinct via `source_outcomes` and `complete`.
 
 **Residential IP changes the picture.** From a Russian residential address, Ozon
 tier 1 often works, Lamoda's HTML likely opens, and Citilink's rate block may
-clear — and Ozon's seller pages become verifiable, which is the one thing blocking
-an `ozon_seller` tool. Set `*_PROXY` to route through one. As of v1.1.0 every
+clear. Set `*_PROXY` to route through one. As of v1.1.0 every
 connector honours its own proxy variable (`WB_PROXY`, `OZON_PROXY`,
 `YANDEX_PROXY`, `DETMIR_PROXY`), not just two of them.
 

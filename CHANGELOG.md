@@ -9,6 +9,90 @@
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-15
+
+### Added
+- Открытую в локальном Chrome карточку Ozon и публичные сведения «О магазине» можно прочитать, задав `OZON_API_MODE=web` и `OZON_OPEN_CARD_SKU`. Инструменты не меняют вкладку (#377).
+- Opt in to read a selected open Ozon product and its public About Store details from local Chrome with `OZON_API_MODE=web` and `OZON_OPEN_CARD_SKU`. The tools leave the tab unchanged (#377).
+- `ozon_seller` читает публичное юридическое наименование продавца и явно подписанные регистрационные номера; `ozon_card` передаёт ID продавца, если площадка его указала (#377).
+- `ozon_seller` reads the seller's public legal name and explicitly labelled registration numbers; `ozon_card` exposes the seller ID when Ozon supplies it (#377).
+
+### Fixed
+- В открытой карточке Ozon скрытая или зачёркнутая сумма не считается текущей ценой, а скрытая или отключённая кнопка покупки не подтверждает наличие товара (#377).
+- On an open Ozon card, hidden or struck-through amounts cannot confirm the current price, and hidden or disabled buy buttons cannot confirm availability (#377).
+- В карточках NIX условная «Суперцена» читается отдельно от ежемесячных платежей, дат доставки и обычной цены (#377).
+- NIX product cards keep the conditional superprice separate from monthly payments, delivery dates and everyday prices (#377).
+- При первом HTTP 429 NIX сообщает оставшееся время паузы, если сервер прислал действительный `Retry-After` (#377).
+- On the first HTTP 429, NIX reports the remaining cooldown when the server sends a valid `Retry-After` (#377).
+- Если NIX перенаправляет на другой товар или в самой карточке указан другой ID товара, `nix_card` не показывает чужую цену и не сохраняет карточку в кэше (#377).
+- If NIX redirects to a different product or the card identifies a different product, `nix_card` neither reports its price nor caches the card (#377).
+- `nix_card` догружает актуальные цены и наличие из блока предложений товара вместо устаревшего кэшированного HTML; если блок временно недоступен, инструмент предупреждает об этом и не кэширует карточку (#377).
+- `nix_card` hydrates live current offers, prices, and stock from the product's offers block instead of stale cached static HTML; if the live offers block is temporarily unavailable, it warns and skips caching (#377).
+- Если в старом формате ответа Wildberries указана только цена со скидкой, цена до скидки остаётся неизвестной (#377).
+- When a legacy Wildberries response gives only the sale price, the original price stays unknown (#377).
+- `wb_card` отклоняет `true` и `false` в `nm_ids` до запроса к Wildberries и не возвращает товары с незапрошенными ID (#377).
+- `wb_card` rejects `true` and `false` in `nm_ids` before contacting Wildberries and excludes products with unrequested IDs (#377).
+- Если Wildberries сообщает о наличии товара, но его цену прочитать нельзя, `wb_card` предупреждает об этом и не кэширует ответ, даже если у остальных товаров цены есть (#377).
+- If Wildberries reports stock but no readable price for an item, `wb_card` warns and leaves the response uncached even when the other items have prices (#377).
+- В режиме только API (`WB_DOM_FALLBACK=0`) при отказе `search.wb.ru` v9 (HTTP 401/403/498 или HTML-заглушка при HTTP 200) `wb_search` сразу завершает чтение ошибкой `transport_down` без повторных HTTP-запросов, устаревшего запасного пути и запуска Chrome, а API-проверки `wb_selfcheck` помечают такой ответ как `inconclusive` вместо `drift` (#377).
+- In API-only mode (`WB_DOM_FALLBACK=0`), an HTTP 401/403/498 or HTTP 200 HTML wall on `search.wb.ru` v9 stops `wb_search` immediately with `transport_down` without secondary HTTP attempts, legacy ID/card fallback, or Chrome, and `wb_selfcheck` API probes report such refusals as `inconclusive` instead of `drift` (#377).
+- Если на кнопке покупки ВкусВилла или вместо неё написано «Нет в наличии», карточка помечает товар как недоступный и не показывает цену (#377).
+- If a VkusVill purchase button or its replacement says the item is unavailable, the card marks it out of stock and omits prices (#377).
+- Если ВкусВилл прислал карточку с другим ID товара, `vkusvill_card` не возвращает её и не сохраняет в кэше (#377).
+- If VkusVill sends a card for a different product ID, `vkusvill_card` neither returns nor caches it (#377).
+- После HTTP 429 с действительным `Retry-After` инструменты `wb_card` и `vkusvill_card` сообщают оставшееся время паузы и не повторяют запрос до её окончания (#377).
+- After HTTP 429 with a valid `Retry-After`, `wb_card` and `vkusvill_card` report the remaining wait and do not retry until it expires (#377).
+- `dns_card` больше не подставляет название, текущую или зачёркнутую цену и сведения о наличии из блоков рекомендаций и аксессуаров. Если у самого товара нет цены или данных о наличии, соответствующее поле остаётся `null` (#377).
+- `dns_card` no longer takes the title, current or crossed-out price, or stock from recommendations and accessories. Missing price or stock information for the product itself stays `null` (#377).
+- `dns_card` не кэширует предложение без цены и сведений о наличии. Следующий вызов заново читает карточку (#377).
+- `dns_card` no longer caches an offer with neither price nor stock information. The next call reads the card again (#377).
+- `compare_verify_offer` отклоняет `true` и `false` в `expected_price_rub` до запроса карточки (#377).
+- `compare_verify_offer` rejects `true` and `false` in `expected_price_rub` before fetching the item card (#377).
+- `compare_prices`, `compare_basket` и `compare_from_url` отклоняют `true` и `false` в `eur_rub_rate` до обращения к площадкам (#377).
+- `compare_prices`, `compare_basket`, and `compare_from_url` reject `true` and `false` in `eur_rub_rate` before contacting marketplaces (#377).
+- `compare_watchlist` и `compare_price_history` отклоняют `true` и `false` вместо цены до обращения к базе. В списке отслеживания `watch_id: true` больше не удаляет запись № 1 (#377).
+- `compare_watchlist` and `compare_price_history` reject `true` and `false` as prices before accessing the database. Using `watch_id: true` no longer deletes watch 1 (#377).
+- Если `watch_id` больше 9223372036854775807, `compare_watchlist` возвращает `bad_request`, а команда `watchlist remove` завершается с кодом 2. Оба отклоняют ID до обращения к базе (#377).
+- For a `watch_id` above 9223372036854775807, `compare_watchlist` returns `bad_request` and `watchlist remove` exits with code 2. Both reject the ID before accessing the database (#377).
+
+## [3.0.2] - 2026-12-12
+
+### Fixed
+- Ozon: HTTP 403 и JSON-ответы с CAPTCHA/challenge URL теперь возвращают `challenge_required` с подсказкой `marketplace-mcp unblock ozon` и без утечки сырого тела/URL в `Detail:`, сохраняя откат Tier-1 → Tier-2 CDP и `transport_down` для пустых/обычных 403 (#372, #371).
+- Ozon: HTTP 403 and JSON responses carrying CAPTCHA/challenge URLs now return `challenge_required` with the `marketplace-mcp unblock ozon` recovery action and without leaking raw body/URL details, while preserving Tier-1 → Tier-2 CDP fallback and `transport_down` for bare 403s (#372, #371).
+
+## [3.0.1] - 2026-12-04
+
+### Changed
+- Переписаны README (`README.md`, `README.en.md`), заметки релиза `v3.0.0`, `SECURITY.md`, справочники по площадкам (`docs/TOOLS.ru.md`, `docs/TOOLS.en.md`, `docs/OFFICIAL_APIS.md`), метаданные и манифесты плагинов без рекламного шума; добавлены светлые версии демо-карточек (`demo-compare.light.svg`, `demo-compare.en.light.svg`) с переключением темы через `<picture>` и обновлён `docs/assets/social-preview.png`.
+- Rewrote `README.md`, `README.en.md`, `v3.0.0` release notes, `SECURITY.md`, per-store tool guides (`docs/TOOLS.ru.md`, `docs/TOOLS.en.md`, `docs/OFFICIAL_APIS.md`), and package/plugin descriptions in plain technical prose; added light-theme demo SVGs (`demo-compare.light.svg`, `demo-compare.en.light.svg`) with `<picture>` theme switching and redesigned `docs/assets/social-preview.png`.
+
+### Fixed
+- Сборка PyPI-пакета (`scripts/build_pypi_bundle.py`) при упаковке сворачивает `<picture>` в совместимый с PyPI светлый `<img>` и переписывает относительные ссылки на документы и картинки в абсолютные URL GitHub с привязкой к тегу версии, оставляя `README.md` в репозитории с относительными ссылками.
+- PyPI bundle staging (`scripts/build_pypi_bundle.py`) now collapses `<picture>` into a PyPI-compatible light `<img>` and rewrites relative doc and image links to version-tagged GitHub URLs while leaving the repository `README.md` untouched.
+- Выровнена структура `docs/TOOLS.ru.md` по вертикалям (добавлены DNS и Ситилинк в таблицу железа, разделены универсальные, трансграничные, объявления и книги/косметика/мода/дети).
+- Aligned `docs/TOOLS.ru.md` section grouping by vertical (added DNS and Citilink to the hardware table and separated universal, cross-border, classifieds, and books/beauty/fashion/kids sections).
+
+## [3.0.0] - 2026-12-04
+
+### Added
+- Wildberries, Ozon, Яндекс Маркет и Авито: добавлен необязательный (100% opt-in) слой только для чтения через официальные/партнёрские API по переменным окружения (`WB_API_KEY`, `OZON_CLIENT_ID`/`OZON_API_KEY`, `YANDEX_MARKET_API_KEY`, `AVITO_CLIENT_ID`/`AVITO_CLIENT_SECRET`, режимы `*_API_MODE=auto|official|web`). Без ключей поведение всех коннекторов остаётся полностью безключевым и неизменным; ключи читаются только из runtime `os.environ` (не из `.env`) и вычищаются из ошибок и логов (#365).
+- Wildberries, Ozon, Yandex Market, and Avito: added an optional (100% opt-in), strictly read-only official/partner API layer driven solely by runtime environment variables (`WB_API_KEY`, `OZON_CLIENT_ID`/`OZON_API_KEY`, `YANDEX_MARKET_API_KEY`, `AVITO_CLIENT_ID`/`AVITO_CLIENT_SECRET`, modes `*_API_MODE=auto|official|web`). Without keys every connector stays 100% keyless and unchanged; credentials are read strictly from runtime `os.environ` (ignoring `.env` files on disk) and scrubbed from errors and logs (#365).
+
+- Расширение до 51 площадки РФ и Китая (53 MCP-сервера, 54 консольных скрипта, 122 инструмента, 6 MCP-промптов, 53 Agent Skills): добавлены магазины ПК-железа и электроники, 12 продуктовых сетей и экспресс-доставки (`@grocery`), 6 DIY-сетей (`@diy`), 4 аптечных сети (`@pharmacy`), 5 цифровых и игровых площадок (`@digital`), книги (`@books`), косметика (`@beauty`), Юла и Price.ru, 15 `@category`-пресетов, `compare_basket`, `compare_from_url`, `compare_price_history`, `compare_review_signals`, `compare_watchlist`, расчёт пошлин РФ 2026/2027 (ФЗ № 363-ФЗ) с opt-in курсом ЦБ РФ, opt-in CORS + Chrome PNA (`--cors`/`serve`), автоподбор свободного CDP-порта (`.cdp-port.json`) и CLI-команды `config`/`doctor --local`/`compare`/`watchlist` (#366).
+- Expanded to 51 Russian & Chinese stores (53 MCP servers, 54 stdio console scripts, 122 unified tools, 6 built-in MCP prompts, 53 Agent Skills): added PC hardware & electronics stores, 12 grocery & express chains (`@grocery`), 6 DIY chains (`@diy`), 4 pharmacies (`@pharmacy`), 5 digital goods & gaming stores (`@digital`), books (`@books`), beauty (`@beauty`), Youla, and Price.ru, along with 15 `@category` presets, `compare_basket`, `compare_from_url`, `compare_price_history`, `compare_review_signals`, `compare_watchlist`, RF 2026/2027 customs duty estimation (FZ No. 363-FZ) with opt-in CBR FX, opt-in HTTP CORS + Chrome PNA (`--cors`/`serve`), automatic CDP free-port fallback (`.cdp-port.json`), and `config`/`doctor --local`/`compare`/`watchlist` CLI verbs (#366).
+
+### Changed
+- Citilink: на ответ 429 `citilink_search` и `citilink_card` сами один раз открывают главную страницу Ситилинка и ещё раз загружают нужную страницу. `rate_limited` приходит, только если 429 держится и после этого (#364).
+- Citilink: on a 429, `citilink_search` and `citilink_card` now open the Citilink home page once and load the page once more by themselves. `rate_limited` comes only when the 429 outlasts that (#364).
+
+- Полностью обновлены позиционирование и документация (`README.md`, `README.en.md`, вынесенный английский справочник `docs/TOOLS.en.md`, `docs/TOOLS.ru.md`, `SECURITY.md`, `CONTRIBUTING.md`, `GEMINI.md`, `AGENTS.md`, `docs/*`, `pyproject.toml`, `server.json`, `llms.txt`, `llms-install.md`, `smithery.yaml`, манифесты плагинов и навыки) и добавлена превью-карточка `docs/assets/social-preview.png` (#366).
+- Repositioned and synchronized all documentation and discovery metadata (`README.md`, `README.en.md`, split `docs/TOOLS.en.md`, `docs/TOOLS.ru.md`, `SECURITY.md`, `CONTRIBUTING.md`, `GEMINI.md`, `AGENTS.md`, `docs/*`, `pyproject.toml`, `server.json`, `llms.txt`, `llms-install.md`, `smithery.yaml`, plugin manifests, and skills) and added `docs/assets/social-preview.png` (#366).
+
+### Fixed
+- Citilink: когда 429 не проходит, `citilink_search` и `citilink_card` отвечают `rate_limited` и советуют повторить через 10 минут, а не через 30 секунд: 429 держался больше четырёх минут и проходил после обычного ожидания около семи (#363).
+- Citilink: when a 429 does not go away, `citilink_search` and `citilink_card` answer `rate_limited` and now suggest retrying in 10 minutes instead of 30 seconds: the 429 lasted more than four minutes and cleared after a plain wait of about seven (#363).
+
 ## [2.12.0] - 2026-12-02
 
 ### Added

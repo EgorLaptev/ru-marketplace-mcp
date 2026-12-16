@@ -78,7 +78,7 @@ def measured_costs(audit: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 @pytest.mark.parametrize(
-    ("phase", "run"), [(p, n) for p, count in (("A", 2), ("B", 3), ("C", 8)) for n in range(1, count + 1)]
+    ("phase", "run"), [(p, n) for p, count in (("A", 5), ("B", 3), ("C", 8)) for n in range(1, count + 1)]
 )
 def test_each_run_fits_measured_costs(
     audit: Any, measured_costs: dict[tuple[str, str], int], phase: str, run: int
@@ -99,24 +99,29 @@ def test_each_run_fits_measured_costs(
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 def test_wb_uses_longest_cost_guarded_prefix(audit: Any, measured_costs: dict[tuple[str, str], int]) -> None:
     cases, ids = inputs(audit)
-    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in (1, 2)]
-    wb = [[call for call in plan if call["source"] == "wildberries"] for plan in plans]
+    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in range(1, audit.PHASE_A_RUNS + 1)]
+    wb = [[call for call in plan if call["source"] == "wildberries"] for plan in plans[:2]]
+    assert all(not [call for call in plan if call["source"] == "wildberries"] for plan in plans[2:])
     spent = [sum(call["costs"]["wildberries"] for call in chunk) for chunk in wb]
     assert all(cost <= 7 for cost in spent)
     assert spent[0] + wb[1][0]["costs"]["wildberries"] > 7
     assert [call["tool"] for chunk in wb for call in chunk] == [
         tool["tool"] for tool in cases["phase_a_tools"]["wildberries"]
     ]
-    for source in set(cases["fixed_queries"]) - {"wildberries"}:
+    # Ozon now has 3+3+1+1 requests: its reviews need their own run.
+    assert [
+        [c["tool"] for c in plan if c["source"] == "ozon"] for plan in plans if any(c["source"] == "ozon" for c in plan)
+    ] == [["ozon_search", "ozon_card", "ozon_seller"], ["ozon_reviews"]]
+    for source in set(cases["fixed_queries"]) - {"wildberries", "ozon"}:
         assert sum(any(call["source"] == source for call in plan) for plan in plans) == 1
     measured_costs[("wildberries", "other")] = 2
-    with pytest.raises(ValueError, match="phase A inventory cannot fit two guarded runs"):
+    with pytest.raises(ValueError, match="phase A inventory cannot fit guarded runs"):
         audit.plan_run(cases, ids, measured_costs, "A", 1)
 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 @pytest.mark.parametrize("costly", [False, True])
-@pytest.mark.parametrize(("phase", "runs"), [("A", 2), ("B", 3), ("C", 8)])
+@pytest.mark.parametrize(("phase", "runs"), [("A", 5), ("B", 3), ("C", 8)])
 def test_all_run_plans_fit_and_never_repeat(audit: Any, costly: bool, phase: str, runs: int) -> None:
     cases, ids = inputs(audit)
     costs = {("ozon", "listing"): 3}
@@ -150,17 +155,55 @@ def test_phase_a_registry_coverage_and_wb_split(audit: Any, measured_costs: dict
         if spec.name in cases["fixed_queries"]
         for tool in registered_tools(importlib.import_module(spec.module).mcp)
     }
-    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in (1, 2)]
+    from mcp_core.sources import BY_NAME
+
+    plans = [audit.plan_run(cases, ids, measured_costs, "A", n) for n in range(1, audit.PHASE_A_RUNS + 1)]
     names = [call["tool"] for plan in plans for call in plan]
-    assert len(expected) == len(names) == 33
+    assert len(expected) == len(names) == sum(BY_NAME[s].tools for s in cases["fixed_queries"])
     assert set(names) == expected
-    assert [sum(call["source"] == "wildberries" for call in plan) for plan in plans] == [3, 5]
+    assert [sum(call["source"] == "wildberries" for call in plan) for plan in plans] == [
+        3,
+        5,
+        *([0] * (audit.PHASE_A_RUNS - 2)),
+    ]
     assert all(
         call["args"] == cases["fixed_queries"][call["source"]]["listing"]["kwargs"]
         for plan in plans
         for call in plan
         if call["kind"] == "listing"
     )
+
+
+@pytest.mark.req("R-LIVE-AUDIT.plans", "R-OZON-SELLER.disclosure")
+@pytest.mark.parametrize("measured", [False, True])
+def test_ozon_seller_only_uses_current_card_identity(audit: Any, measured: bool) -> None:
+    cases, ids = inputs(audit)
+    costs = {("ozon", "listing"): 3, ("ozon", "card"): 3 if measured else 1}
+    plans = [audit.plan_run(cases, ids, costs, "A", n) for n in range(1, audit.PHASE_A_RUNS + 1)]
+    ozon = [[c for c in plan if c["source"] == "ozon"] for plan in plans]
+    groups = [group for group in ozon if group]
+    assert len(groups) == (2 if measured else 1)
+    assert [c["tool"] for c in groups[0]][:3] == ["ozon_search", "ozon_card", "ozon_seller"]
+    call = groups[0][2]
+    assert call["args"] == {"seller_id": "$ozon_card:seller_id"}
+    context = {"ozon_card": {"seller": {"seller_id": 99}}}  # old run, not a valid dependency
+    assert audit._resolved(call, cases, ids, context, {}, costs) is None
+    for state, result in [
+        ("healthy", {"seller": {"seller_id": None}, "characteristics": [{"seller_id": 23}]}),
+        ("skipped", {"seller": {"seller_id": 42}}),
+        ("healthy", {"seller": {"seller_id": 42}, "_meta": {"healthy": False}}),
+        ("healthy", {"seller": {"seller_id": 42}, "_meta": {}}),
+        ("healthy", {"seller": {"seller_id": 42}, "_meta": "not a health envelope"}),
+        ("healthy", {"seller": {"seller_id": True}}),
+        ("healthy", {"seller": {"seller_id": 0}}),
+        ("healthy", {"seller": {"seller_id": 2**63}}),
+    ]:
+        result.setdefault("_meta", {"healthy": True})
+        done = {"A:ozon_card": {"state": state, "result": result}}
+        assert audit._resolved(call, cases, ids, context, done, costs) is None
+    result = {"seller": {"seller_id": 42}, "_meta": {"healthy": True}}
+    done = {"A:ozon_card": {"state": "healthy", "result": result}}
+    assert audit._resolved(call, cases, ids, context, done, costs)["args"] == {"seller_id": 42}
 
 
 @pytest.mark.req("R-LIVE-AUDIT.plans")
@@ -182,7 +225,7 @@ def test_card_args_use_native_types_and_paths(audit: Any) -> None:
 @pytest.mark.req("R-LIVE-AUDIT.plans")
 def test_invalid_runs_and_later_phase_a_refused(audit: Any) -> None:
     cases, ids = inputs(audit)
-    for phase, run, cycle in [("A", 3, 1), ("B", 0, 1), ("C", 9, 1), ("A", 1, 2), ("C", 1, 999)]:
+    for phase, run, cycle in [("A", audit.PHASE_A_RUNS + 1, 1), ("B", 0, 1), ("C", 9, 1), ("A", 1, 2), ("C", 1, 999)]:
         with pytest.raises(ValueError):
             audit.plan_run(cases, ids, {}, phase, run, cycle=cycle)
 
@@ -215,7 +258,13 @@ def test_compare_uses_text_search_sources_only(audit: Any) -> None:
     from mcp_core.sources import BY_NAME, COMPARE_SOURCES
 
     cases, ids = inputs(audit)
-    expected = {s for s in COMPARE_SOURCES if BY_NAME[s].text_search}
+    allowed_categories = set(cases.get("compare_categories") or ())
+    expected = {
+        s
+        for s in COMPARE_SOURCES
+        if BY_NAME[s].text_search
+        and (not allowed_categories or bool(allowed_categories.intersection(BY_NAME[s].categories)))
+    }
     for n in range(1, 9):
         for call in audit.plan_run(cases, ids, {}, "C", n):
             if call["kind"] == "compare":
@@ -609,7 +658,7 @@ async def test_skip_lamoda_reaches_runner_and_compare(
 
     monkeypatch.setattr(audit, "_window_hidden", hidden)
     monkeypatch.setattr(audit, "open_session", opener)
-    for phase, run in [("A", n) for n in (1, 2)] + [("C", 1)]:
+    for phase, run in [("A", n) for n in range(1, audit.PHASE_A_RUNS + 1)] + [("C", 1)]:
         budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / f"ledger-{phase}{run}.json"))
         assert await audit.run(["--phase", phase, "--run", str(run), "--skip", "lamoda"], budget) == 0
     records = audit._cycle_records(1)
@@ -651,7 +700,7 @@ async def test_phase_a_runs_keep_their_split_when_run_one_measures_other_costs(
 ) -> None:
     """History says WB search and card cost 3; the fake books 1. Run 2 must still take exactly the rest."""
     cases, _ = inputs(audit)
-    keys = await _run_phase_a(audit, tmp_path, monkeypatch, [1, 2])
+    keys = await _run_phase_a(audit, tmp_path, monkeypatch, list(range(1, audit.PHASE_A_RUNS + 1)))
     inventory = ["A:" + spec["tool"] for tools in cases["phase_a_tools"].values() for spec in tools]
     assert sorted(keys) == sorted(inventory)
 
@@ -701,7 +750,12 @@ async def test_runner_ledger_delta_refresh_ids_and_whitelist(
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
     budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
     session = FakeSession(budget)
-    call = next(c for n in (1, 2) for c in audit.plan_run(cases, ids, {}, "A", n) if c["tool"] == "ozon_search")
+    call = next(
+        c
+        for n in range(1, audit.PHASE_A_RUNS + 1)
+        for c in audit.plan_run(cases, ids, {}, "A", n)
+        if c["tool"] == "ozon_search"
+    )
     rows = await audit.execute_plan([call], session, budget, cases, tmp_path, "A")
     assert len(rows) == 1
     assert rows[0]["requests"] == 1
@@ -755,7 +809,12 @@ async def test_a_budget_refusal_inside_the_child_is_a_budget_skip_not_a_dead_sou
     cases, ids = inputs(audit)
     monkeypatch.setattr(audit, "REPO_ROOT", tmp_path)
     budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
-    call = next(c for n in (1, 2) for c in audit.plan_run(cases, ids, {}, "A", n) if c["tool"] == "ozon_search")
+    call = next(
+        c
+        for n in range(1, audit.PHASE_A_RUNS + 1)
+        for c in audit.plan_run(cases, ids, {}, "A", n)
+        if c["tool"] == "ozon_search"
+    )
     for _ in range(7 - call["costs"]["ozon"]):
         budget.reserve("fake", "https://www.ozon.ru/")
     booked = len(budget.ledger.load())
@@ -788,7 +847,10 @@ def test_arguments_from_one_answer_come_from_one_node(audit: Any) -> None:
     """Shard and query of wb_category_products come from the same wb_categories node (audit cycle 1)."""
     cases, ids = inputs(audit)
     call = next(
-        c for n in (1, 2) for c in audit.plan_run(cases, ids, {}, "A", n) if c["tool"] == "wb_category_products"
+        c
+        for n in range(1, audit.PHASE_A_RUNS + 1)
+        for c in audit.plan_run(cases, ids, {}, "A", n)
+        if c["tool"] == "wb_category_products"
     )
     menu = {
         "items": [
@@ -812,7 +874,12 @@ async def test_a_tool_error_without_a_refusal_line_keeps_its_own_code(audit: Any
     """Only the budget's own line relabels an error: a refusal printed before the call does not count."""
     cases, ids = inputs(audit)
     budget = live_budget.Budget(40, 8, 3, live_budget.Ledger(tmp_path / "ledger.json"))
-    call = next(c for n in (1, 2) for c in audit.plan_run(cases, ids, {}, "A", n) if c["tool"] == "ozon_search")
+    call = next(
+        c
+        for n in range(1, audit.PHASE_A_RUNS + 1)
+        for c in audit.plan_run(cases, ids, {}, "A", n)
+        if c["tool"] == "ozon_search"
+    )
     run = tmp_path / "run"
     run.mkdir()
     log = run / "child.log"

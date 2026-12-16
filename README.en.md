@@ -1,179 +1,154 @@
-# ru-marketplace-mcp — MCP Servers for Russian & Chinese Marketplaces
+# ru-marketplace-mcp — MCP Servers for 51 Russian & Chinese Stores
 
-[Русский](README.md) · **English** · [AI Agent Install Guide](llms-install.md) · [llms.txt](llms.txt)
+[Русский](README.md) · **English** · [AI Agent Install Guide](llms-install.md) · [llms.txt](llms.txt) · [Per-Store Tool Guide](docs/TOOLS.en.md)
 
-[![CI](https://github.com/Vladimir-Human/ru-marketplace-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Vladimir-Human/ru-marketplace-mcp/actions/workflows/ci.yml)
+[![Tests & CI](https://github.com/Vladimir-Human/ru-marketplace-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Vladimir-Human/ru-marketplace-mcp/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/ru-marketplace-mcp.svg)](https://pypi.org/project/ru-marketplace-mcp/)
 [![npm](https://img.shields.io/npm/v/ru-marketplace-mcp-dsh.svg?label=npm%20%28dsh%29)](https://www.npmjs.com/package/ru-marketplace-mcp-dsh)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
-[![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20http-orange.svg)](https://modelcontextprotocol.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Glama score](https://glama.ai/mcp/servers/Vladimir-Human/ru-marketplace-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Vladimir-Human/ru-marketplace-mcp)
 
-Live prices, stock, ratings, reviews, and seller legal identity across 12 Russian
-and Chinese platforms: **Wildberries**, **Ozon**, **Yandex Market**, **Avito**,
-**AliExpress**, **Taobao**, **DNS**, **Citilink**, **Megamarket**, **Lamoda**,
-**Detsky Mir**, plus **Cian** real estate.
+Live prices, stock, ratings, reviews, and seller legal details across 51 Russian and Chinese stores: general marketplaces, PC hardware and electronics, 12 grocery and express chains, 6 DIY chains, 4 pharmacy chains, 5 digital goods and gaming stores, books, beauty, fashion, kids, classifieds, and Cian real estate. The distribution ships 53 MCP servers (54 stdio console scripts), 123 unified tools, 6 built-in MCP prompts, and 53 Agent Skills in `skills/`.
 
-`compare_prices` ranks product prices across marketplaces in one call, separates
-accessories and flash drives from the actual product (`cheapest_comparable`), and
-keeps conditional wallet/card discounts (`WB Wallet`, `Yandex Pay`, AliExpress
-coupons) out of regular-price rankings. Read-only, with no API keys or seller
-accounts: open endpoints use anonymous HTTP, and anti-bot-gated sites run through
-your own dedicated Chrome (Taobao and Megamarket need a shopper login in that
-browser).
+`compare_prices` and `compare_basket` compute the actual checkout cost: they separate accessories, refurbished units, and lookalike SKUs (`cheapest_comparable`), keep conditional WB Wallet, Ozon Card, Yandex Pay, and loyalty-card offers out of everyday rankings, normalize pack sizes to `RUB/kg` and `RUB/L` (`sort_by="unit_price"`), estimate RF cross-border customs duty (2026 EAEU / 2027+ FZ No. 363-FZ 22% VAT), and flag inflated struck-through discounts. Connectors are strictly read-only, keyless by default, and never solve CAPTCHAs: 30 stores use anonymous HTTP, 3 use hybrid HTTP + Chrome CDP, 18 run inside your local Chrome (only Taobao and Megamarket need a shopper login), and 4 support opt-in read-only Official/Partner APIs ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)).
 
 <p align="center">
-  <img src="docs/assets/demo-compare.en.svg" width="560"
-       alt="compare_prices(&quot;iphone 16 128gb&quot;): 1,531 RUB USB drive and 56,833 RUB WB Wallet price excluded; cheapest_comparable picks Apple iPhone 16 at 64,990 RUB on AliExpress">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/demo-compare.en.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/demo-compare.en.light.svg">
+    <img src="docs/assets/demo-compare.en.svg" width="560"
+         alt="compare_prices(&quot;iphone 16 128gb&quot;): 1,531 RUB USB drive and 56,833 RUB WB Wallet price excluded; cheapest_comparable picks Apple iPhone 16 at 64,990 RUB on AliExpress">
+  </picture>
 </p>
 
 <sub>Live replay from <a href="#a-real-answer">A real answer</a> (`c1-iphone16-128gb.json`); product names match the marketplaces.</sub>
 
+---
+
 ## Quickstart
 
-Requires **Python 3.12+** and [uv](https://docs.astral.sh/uv/). Without a
-checkout, one command installs from PyPI, detects your MCP clients, and wires the
-connection (`--dry-run` shows the plan and writes nothing):
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/). Without a checkout, one command installs from PyPI, detects installed MCP clients, and writes the config (`--dry-run` previews the plan and writes nothing):
 
 ```console
 uvx ru-marketplace-mcp setup
 ```
 
-Or install in one click:
+Or install in one click (`compare` profile):
 
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=marketplace&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22--from%22%2C%22ru-marketplace-mcp%22%2C%22compare-mcp%22%5D%7D)
 [![Install in Cursor](https://img.shields.io/badge/Cursor-Install_MCP-000000?logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=marketplace&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJydS1tYXJrZXRwbGFjZS1tY3AiLCJjb21wYXJlLW1jcCJdfQ==)
 
-For **Claude Desktop** without a terminal, open `ru-marketplace-mcp-compare-<version>.mcpb` from [GitHub Releases](https://github.com/Vladimir-Human/ru-marketplace-mcp/releases) (checked on Windows, not checked on macOS).
+For Claude Desktop without a terminal, download `ru-marketplace-mcp-compare-<version>.mcpb` from [GitHub Releases](https://github.com/Vladimir-Human/ru-marketplace-mcp/releases) and open it (checked on Windows, not checked on macOS).
 
 ### Choose a profile
 
-Every mounted MCP tool schema is paid on each model request, so `setup` and
-`install` default to the compact `compare` profile:
+Every mounted MCP tool schema is paid on each model turn, so `setup` and `install` default to the compact `compare` profile. All three profiles include all 6 built-in MCP prompts (`best_price_hunt`, `weekly_grocery_basket`, `fake_discount_audit`, `pc_build_compare`, `pharmacy_price_check`, `diy_materials_estimate`).
 
-| Profile | Size | Best for |
+| Profile | Size (`tools/list`) | Best for |
 | --- | --- | --- |
-| **`compare`** *(default)*<br>`compare-mcp` | 4 · ≈1.7k | Compare prices across sites and verify the winning offer |
-| **`decision`**<br>`decision-mcp` | 5 · ≈2.0k | Compare plus shortlist card and review inspection |
-| **`full`**<br>`marketplace-mcp` | 39 · ≈13.1k | Per-site search, reviews, seller tax IDs, catalogs, Cian |
-| Single marketplace<br>`--per-source` | 2–8 · min. | Only one connector (`wb-mcp`, `ozon-mcp`, `cian-mcp`, …) |
+| `compare` *(default)*<br>`compare-mcp` | 9 tools · ≈3.9k | Price comparison, basket optimization, URL lookup, price history, review signals, watchlist, card check |
+| `decision`<br>`decision-mcp` | 10 tools · ≈4.2k | Everything in `compare` plus `decision_inspect` for shortlist cards and reviews |
+| `full`<br>`marketplace-mcp` | 123 tools · ≈44.8k | Direct per-store search, reviews, seller tax IDs, catalogs, Cian across 51 stores (trim via `MARKETPLACE_SOURCES` and `@category`) |
+| Single store<br>`--per-source` | 2–8 tools · min. | Only one connector (`wb-mcp`, `ozon-mcp`, `vkusvill-mcp`, `cian-mcp`, …) |
 
-> **Security and limits:** Do not run these servers in one agent session with tools that read private data and can send it out without your approval, and use a separate scraping Chrome profile without email or banking ([SECURITY.md](SECURITY.md#security)).
+> Do not run these servers in one agent session with tools that read private data and can send it out without your approval, and keep a separate scraping Chrome profile without email or banking ([SECURITY.md](SECURITY.md#security)).
 
-[First successful query](docs/QUICKSTART.md) · [Tool reference](docs/TOOLS.md) ·
+[First successful query](docs/QUICKSTART.md) · [Generated schema reference](docs/TOOLS.md) ·
+[Per-store tool guide](docs/TOOLS.en.md) · [Official APIs (opt-in)](docs/OFFICIAL_APIS.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [Anti-bot notes](docs/ANTI_BOT.md)
-
-### Connecting an MCP client (all 9 targets)
-
-`marketplace-mcp setup` auto-detects **Claude Desktop**, **Cursor**, **Claude Code**,
-**VS Code**, **Windsurf**, **Antigravity**, **Gemini CLI**, and **Codex CLI**,
-writes (or prints) the `compare` profile by default, starts the scraping Chrome,
-runs `doctor`, and offers `unblock` (`--dry-run`, `--no-browser`, `--no-doctor`).
-
-To configure one target directly:
-
-```console
-uvx ru-marketplace-mcp install <client> --write --profile compare
-```
-
-| Client (`<client>`) | What `--write` updates |
-| --- | --- |
-| **Claude Desktop**<br>`claude` | `mcpServers.marketplace` in Claude Desktop config + `.bak` (or `.mcpb` in [Releases](https://github.com/Vladimir-Human/ru-marketplace-mcp/releases)) |
-| **Cursor**<br>`cursor` | `mcpServers.marketplace` in `~/.cursor/mcp.json` + `.bak` |
-| **VS Code**<br>`vscode` | **`servers.marketplace`** (`"type": "stdio"`) in `Code/User/mcp.json` + `.bak` |
-| **Windsurf**<br>`windsurf` | `mcpServers.marketplace` in Windsurf config + `.bak` |
-| **Antigravity**<br>`antigravity` | `mcpServers.marketplace` in Antigravity config + `.bak` |
-| **Gemini CLI**<br>`gemini` | `mcpServers.marketplace` in `~/.gemini/settings.json` + `.bak` |
-| **Claude Code**<br>`claude-code` | Prints `claude mcp add marketplace --scope user -- ...` (or `/plugin install` below) |
-| **Codex CLI**<br>`codex` | Prints `codex mcp add marketplace -- ...` to run in your shell |
-| **DeepSeek Harness**<br>`dsh` | Prints `cordis.patch.yml` rows (plugin bundle install below and in [dsh/README.md](dsh/README.md)) |
-
-<sub>Config paths: **Claude Desktop** — `%APPDATA%\Claude\claude_desktop_config.json` (Win), `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `~/.config/Claude/claude_desktop_config.json` (Linux); **Windsurf** — `~/.codeium/windsurf/mcp_config.json`; **Antigravity** — `~/.gemini/config/mcp_config.json`. Existing files get a `.bak-&lt;timestamp&gt;` backup first.</sub>
-
-`--write --dry-run` previews changes without writing; `--force` replaces an
-existing conflicting `marketplace` entry; `--per-source` emits per-source
-entries across all 15 console scripts (`wb-mcp`, `ozon-mcp`, `yandex-mcp`,
-`detmir-mcp`, `avito-mcp`, `taobao-mcp`, `megamarket-mcp`, `lamoda-mcp`,
-`dns-mcp`, `citilink-mcp`, `aliexpress-mcp`, `cian-mcp`, `compare-mcp`,
-`decision-mcp`, `marketplace-mcp`).
-
-If you prefer to paste JSON manually (replace with `"servers"` and `"type": "stdio"` in VS Code):
-
-```json
-{
-  "mcpServers": {
-    "marketplace": {
-      "command": "uvx",
-      "args": ["--from", "ru-marketplace-mcp", "compare-mcp"]
-    }
-  }
-}
-```
-
-Browser and health verbs:
-- `marketplace-mcp browser start` — launch the scraping Chrome on-screen (`--hidden` for off-screen);
-- `marketplace-mcp browser status` — check CDP reachability, Chrome version, tabs, and window position;
-- `marketplace-mcp browser show` — bring an off-screen Windows scraping Chrome window on-screen;
-- `marketplace-mcp unblock <source>` — open the site's login/check page in a new tab, wait while you pass it yourself, and re-check only that source;
-- `marketplace-mcp doctor` — exits `0` healthy, `1` parser drift (alarm), `2` blocked/inconclusive (`budget_refused` never counts as healthy), `3` status-file write failure, `4` checker/usage failure (alarm).
-
-**DeepSeek Harness (dsh)** installs as a plugin bundle from [`dsh/`](dsh/README.md) (`pnpm` must be on PATH):
-
-```console
-dsh plugin --profile web add ru-marketplace-mcp-dsh
-# or directly from GitHub:
-dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
-```
-
-That gives you 14 skills immediately and **no** MCP tools: all three MCP rows stay
-disabled until `RU_MARKETPLACE_MCP_DIR` points at a clone.
-<!-- tools-cost:start -->
-A mounted server is paid on every request — ≈1.7k tokens for the
-recommended price-comparison profile, ≈2.0k for the decision profile and
-≈13.1k for the full set (estimated from `tools/list`; details in
-[docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you.
-<!-- tools-cost:end -->
-[dsh/README.md](dsh/README.md) covers enabling it and the full mode.
 
 ---
 
-## Supported marketplaces (12 sources)
+## What price comparison filters out
 
-| Source | Access | Scope |
+Raw storefront search routinely surfaces listings a buyer cannot actually check out with. `ru-marketplace-mcp` handles these cases deterministically in code:
+
+| Storefront trap | How `ru-marketplace-mcp` handles it |
+| --- | --- |
+| Cases, cables, and USB sticks matching a phone search (1,531 RUB USB drive beats iPhone 16) | Accessory markers and median outlier guards isolate the device in `cheapest_comparable` |
+| Conditional wallet, card, pay, or coupon prices (WB Wallet, Ozon Card, Yandex Pay, grocery loyalty cards, AliExpress coupons) | Stored in `price_with_subscription_rub` and `warnings`; excluded from everyday RUB rankings |
+| Hidden RF customs duty on Ozon Global and AliExpress (2026: >200 EUR → 15% + 500 RUB; 2027+: FZ No. 363-FZ 22% VAT) | Computes `customs_duty_rub`, `landed_price_rub`, and `customs_regime` from `eur_rub_rate`, `COMPARE_EUR_RUB_RATE`, or opt-in CBR daily XML `COMPARE_AUTO_CBR_FX=1` |
+| Shrinkflation (`900 ml` at 109 RUB vs `1 L` at 115 RUB, `180 g` vs `200 g`, multipacks `6 × 0.5 L`) | Parses pack weight, volume, and piece count into `unit_price_rub` (`RUB/kg`, `RUB/L`, `RUB/pcs`) for `sort_by="unit_price"` |
+| Per-100g deli quotes in Auchan, VkusVill, and other groceries | Tags `(за 100 г)` in `price_unit` and normalizes into canonical per-kg pricing |
+| Lookalike PC hardware SKUs (`Ryzen OEM`/`Tray` vs `BOX`, `14600KF` vs `14600K`, `4070 Ti` vs `4070`, `128GB` vs `256GB`, color) | Enforces model-token, suffix, packaging, capacity, and color checks in `identity.py` |
+| Refurbished, display, used, and parts-only listings | Condition filters exclude non-new listings from `cheapest_comparable` |
+| Digital storefront traps (Plati, GGSel, WMCentre, FunPay, Playerok: 150 RUB offline activation or rental vs key) | Tags `offline_activation`, `shared_account`, and `rental`, keeping them out of comparable keys |
+| Inflated pre-sale `old_price` badges and Ozon's mixed-brand sibling review pools (`4.8` average) | Opt-in SQLite `compare_price_history` flags inflated discounts; `compare_review_signals` checks bursts/duplicates; Ozon `own_reviews` separates sibling SKUs |
+| `price=0`, stale OOS tiles, and Taobao `cny` yuan | Missing price is `null` (never `0`), tri-state stock (`in_stock_only=true`), live card check via `compare_verify_offer`, `cny` stays in `price_native` |
+
+---
+
+## Example prompts & CLI
+
+### PC build basket
+
+```text
+Call compare_basket(
+  items=["AMD Ryzen 5 7500F OEM", "Kingston KC3000 1TB", "DeepCool PK650D"],
+  sources=["@hardware"],
+  in_stock_only=true
+)
+Compare single_store_totals against split_basket_total_rub and split_savings_rub.
+```
+
+### Groceries ranked per liter or kilogram
+
+```text
+Call compare_prices(
+  query="молоко 3.2%",
+  sources=["@grocery"],
+  sort_by="unit_price",
+  in_stock_only=true
+)
+Compare RUB/L across responding chains and list unavailable ones from source_outcomes.
+```
+
+### URL lookup, discount audit, and watchlist
+
+```text
+1) compare_from_url(url="https://www.ozon.ru/product/...", eur_rub_rate=100)
+   to compare landed_price_rub (with duty) and savings_rub across 49 stores.
+2) compare_price_history(
+     source="ozon", product_id="...", claimed_old_price_rub=89990
+   ) to verify whether the struck-through price is genuinely historical.
+3) compare_watchlist(
+     action="add", query="Ryzen 5 7500F OEM",
+     target_price_rub=13500, sources=["@hardware"]
+   )
+```
+
+### Common CLI commands
+
+```bash
+uvx ru-marketplace-mcp setup                                    # auto-wire clients
+uvx ru-marketplace-mcp config --client cursor --profile compare # print snippet
+uvx ru-marketplace-mcp doctor --local                           # offline env check
+uvx ru-marketplace-mcp serve --port 8765 --cors                 # HTTP + CORS
+```
+
+---
+
+## Supported stores (51 sources)
+
+Access tiers in the table: `HTTP` — anonymous HTTP without a browser (30 stores); `HTTP → Chrome` — HTTP tier 1 with Chrome CDP fallback/cards (3 stores); `Chrome` — local Chrome without login (16 stores); `Chrome + login` — local Chrome with a shopper login (2 stores: Taobao, Megamarket); `opt-in API` — optional read-only official/partner API via runtime env vars ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)). Store-by-store notes and caveats live in [docs/TOOLS.en.md](docs/TOOLS.en.md).
+
+| Vertical (`@preset`) | Stores and tool counts | Access |
 | --- | --- | --- |
-| **Wildberries** (8) | direct HTTP (Chrome on 403) | Search, cards, reviews, Q&A, seller tax IDs, catalogs |
-| **Yandex Market** (2) | direct HTTP | Multi-seller prices, star breakdown, reviews |
-| **Detsky Mir** (3) | direct HTTP | Kids' goods, offline store stock, catalogs |
-| **Ozon** (3) | Chrome (or HTTP outside cloud) | Search, cards, reviews |
-| **Avito** (3) | Chrome + non-cloud IP & pauses | Classifieds, cards, seller reputation |
-| **Taobao** (2) | Chrome with login | Search and cards, prices in yuan |
-| **Megamarket** (2) | Chrome with login | Search and cards via mobile API |
-| **Lamoda** (2) | HTTP → Chrome (search Chrome) | Search, cards with sizes |
-| **DNS** (2) | Chrome (Qrator) | Tech search and cards |
-| **Citilink** (2) | Chrome (Qrator) | Tech search and cards |
-| **AliExpress** (2) | Chrome (x5sec) | Search and cards, ruble prices |
-| **Cian** (2) | Chrome (WAF by IP) | Real estate: sale, rent, daily, card |
-| **Compare** (4) | queries sites above | Comparison, card check, sources, snapshot |
+| General (`@general`, 4) | Wildberries (`wb`, 8), Ozon (4), Yandex Market (`ym`, 2), Megamarket (2) | WB (`HTTP`, CDP on API refusal), Ozon (`HTTP → Chrome`), YM (`HTTP`), MM (`Chrome + login`); `opt-in API` (WB, Ozon, YM) |
+| PC Hardware, Electronics, Aggregator (`@hardware` 9, `@electronics` 8, `@aggregator` 1) | DNS, Citilink, OnlineTrade, Regard, CompDay, 28bit, KNS, NIX, M.Video, Eldorado, Price.ru (11 × 2) | `HTTP`: Regard, CompDay, 28bit, KNS, NIX, M.Video, Eldorado, Price.ru; `Chrome`: DNS, Citilink, OnlineTrade |
+| Groceries & Express (`@grocery`, 12) | VkusVill, Globus, Magnit, Auchan, Metro, Yandex Lavka, Yandex Eda, Lenta, Pyaterochka, Perekrestok, Azbuka Vkusa, Dixy (12 × 2) | `HTTP`: VkusVill, Globus, Magnit, Auchan, Metro, Lavka; `HTTP → Chrome`: Yandex Eda; `Chrome`: Lenta, Pyaterochka, Perekrestok, Azbuka Vkusa, Dixy |
+| DIY & Building (`@diy`, 6) | DOM Lenta (ex-OBI), Baucenter, Maxidom, Petrovich, VseInstrumenti *(also `@hardware`)*, Lemana PRO (6 × 2) | `HTTP`: DOM Lenta, Baucenter, Maxidom; `Chrome`: Petrovich, VseInstrumenti, Lemana PRO |
+| Pharmacies (`@pharmacy`, 4) | Uteka, Zdravcity, EApteka, Apteka.ru (4 × 2) | `HTTP`: Uteka, Zdravcity, EApteka; `Chrome`: Apteka.ru |
+| Digital Goods & Gaming (`@digital`, 5) | Plati.market, GGSel, WMCentre, FunPay, Playerok (5 × 2) | `HTTP`: all 5 stores |
+| Books, Beauty, Fashion, Kids (4) | Chitai-Gorod (`@books`, 2), Gold Apple (`@beauty`, 2), Lamoda (`@fashion`, 2), Detsky Mir (`@kids`, 3) | `HTTP`: Chitai-Gorod, Detsky Mir (category/card only); `HTTP → Chrome`: Lamoda; `Chrome`: Gold Apple |
+| Cross-Border (`@cross_border`, 2) | AliExpress RU (2), Taobao (2) | `Chrome`: AliExpress (RF duty); `Chrome + login`: Taobao (`cny`) |
+| Classifieds & Real Estate (`@classifieds` 2, `@real_estate` 1) | Avito (3), Youla (2), Cian (2) | `HTTP`: Youla; `Chrome`: Avito (`opt-in API`), Cian (excluded from `compare_prices`) |
+| Compare Engine (`compare`) | `compare-mcp` (9), `decision-mcp` (10), `marketplace-mcp` (+2 own = 123) | fans out across 49 searchable (50 card-verifiable) stores |
 
-Anonymous, no browser: Wildberries, Yandex Market and Detsky Mir (when WB's API
-returns 403, `wb_search` and `wb_card` re-read through your Chrome automatically).
-Lamoda cards try HTTP GraphQL first and need your Chrome (CDP) only for the
-fallback tier. The rest need your Chrome (CDP), and Taobao and Megamarket
-additionally need you signed into a shopper account in that browser — without it
-Taobao hits a login wall and Megamarket returns an empty result. Avito blocks
-datacenter IPs and expects a non-cloud connection with requests spaced
-apart. Connectors hold a deliberate gap between CDP calls so back-to-back bursts
-do not drop sessions. Run `marketplace-mcp doctor` from your own environment for
-the current state.
+Release totals: 51 stores (49 text-searchable in `compare_prices`; Detsky Mir is category/card-only; Cian is real estate only), 53 MCP servers in `server.json`, 54 stdio console scripts (including `decision-mcp`), 123 unified tools in `marketplace-mcp`, 6 MCP prompts, and 53 Agent Skills. Run `marketplace-mcp doctor` from your environment for live status.
 
 MPStats analytics moved to the official MPStats MCP server (`https://mcp.mpstats.io/mcp?token=<your MPStats token>`) and are not part of `ru-marketplace-mcp`.
-
-37 tools across 13 stdio MCP servers sharing one runtime (`mcp-core`), plus
-`decision-mcp` (5 tools) and the unified `marketplace-mcp` that mounts them all
-under one client entry and adds `marketplace_sources` and `marketplace_health`
-(39 tools total). stdio is the default; HTTP transport is opt-in for remote
-deployment — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ### A real answer
 
@@ -212,11 +187,11 @@ deployment — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
   "price_spread_rub": 93459.0,
   "warnings": [
     "partial: 1 of 6 marketplaces did not answer (citilink) ...",
-    "conditional_price: wildberries/1415238452: 56833 RUB requires WB Wallet; not ranked",
-    "info:conditional_price_available: yandex_market/103530694148: 72825 RUB with Yandex Pay",
-    "price_outlier: the cheapest offer is 1531.0 ₽ against a median of 70299.0 ₽ across 17 offers ...",
-    "comparable_price: the raw cheapest listing is an accessory, a different condition, variant or model; cheapest_comparable is the safer like-for-like candidate",
-    "foreign_currency: 5 offer(s) are priced in cny, not roubles ... excluded from the ranking"
+    "conditional_price: wildberries/1415238452: 56833 RUB requires WB Wallet ...",
+    "info:conditional_price_available: yandex_market/103530694148: 72825 RUB ...",
+    "price_outlier: the cheapest offer is 1531.0 ₽ against a median of 70299.0 ₽ ...",
+    "comparable_price: the raw cheapest listing is an accessory ...",
+    "foreign_currency: 5 offer(s) are priced in cny, not roubles ..."
   ],
   "server_version": "2.11.0"
 }
@@ -247,439 +222,201 @@ deployment — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 </details>
 
-The raw cheapest listing is a USB stick whose title contains "128", so the answer names `cheapest_comparable`, the phone itself, and warns about the price outlier. The Wildberries price that needs WB Wallet is shown but not ranked. Citilink refused this call, and the answer says it is incomplete.
+The raw cheapest listing is a USB stick whose title contains "128", so the answer names `cheapest_comparable`, the phone itself, and warns about the price outlier. The Wildberries price that needs WB Wallet is shown but not ranked. Citilink refused this call, and the answer honestly reports `complete: false`.
 
-## The tools
+---
 
-Generated per-tool reference with parameters and context cost:
-[docs/TOOLS.md](docs/TOOLS.md).
+## Connecting an MCP client
 
-The `*_selfcheck` canaries are deliberately absent from these tables: they are not
-published over MCP, because operator diagnostics would cost the model ~7.5k tokens
-on every request. `marketplace-mcp doctor` runs them all from the command line.
+`uvx ru-marketplace-mcp setup` auto-detects Claude Desktop, Cursor, Claude Code,
+VS Code, Windsurf, Antigravity, Gemini CLI, and Codex CLI, writes (or prints)
+the `compare` profile by default, starts the scraping Chrome, runs `doctor`,
+and offers `unblock` (`--dry-run`, `--no-browser`, `--no-doctor`).
 
-### Wildberries — `wb_*`
+To configure one target directly (all 9 `install` targets, plus `config --client` snippet rendering for 9 hosts including `http`):
 
-| Tool | What it does |
-| --- | --- |
-| `wb_search`<br><sub>`query, page`</sub> | Text search, up to 100 products/page with prices and stock |
-| `wb_card`<br><sub>`nm_ids`</sub> | Batch lookup for up to 100 known SKUs |
-| `wb_root_info`<br><sub>`nm_id`</sub> | Resolves `imt_id` (needed for reviews) plus colour variants |
-| `wb_reviews`<br><sub>`imt_id, limit, sort`</sub> | Review pool, keyed by `imt_id`, not `nm_id` |
-| `wb_questions`<br><sub>`imt_id, limit, skip, answered_only`</sub> | Buyer questions with seller answers, also keyed by `imt_id` |
-| `wb_seller`<br><sub>`supplier_id`</sub> | Registered entity, INN, KPP, OGRN, legal address |
-| `wb_categories`<br><sub>`root, max_depth`</sub> | Catalog tree with WB's own shard/query selectors |
-| `wb_category_products`<br><sub>`shard, query, page, sort, dest`</sub> | Products in a category, using those selectors |
-
-`wb_seller` answers the question a listing hides: who actually ships this? It returns
-the registered legal entity and tax ids, which is how you distinguish an official
-brand store from a reseller trading under a lookalike name.
-
-`wb_questions` covers a different gap. Reviews describe what owning the product is
-like; questions clarify what it actually is — "10A or 16A?", "is the cable
-included?" — and the seller's reply is often the only public statement of that fact.
-One pool per `imt_id`, shared across every variant.
-
-`wb_category_products` closes the loop `wb_categories` opens: that tool hands back
-WB's `shard` and `query`, and this one fetches the products behind them. Items use
-the same shape as `wb_search`, so a category walk and a text search are directly
-comparable. Several of WB's largest sections carry the shard `blackhole` and have no
-feed at all; the tool says so instead of returning an empty list.
-
-If WB's API answers 403 from your address (the refusal depends on both address and
-client), `wb_search` and `wb_card` re-read the same request through WB's rendered
-page in your Chrome over CDP and add a `dom_fallback` warning to `meta.warnings`.
-This is on by default; `WB_DOM_FALLBACK=0` restores the previous behaviour, while
-`WB_TRANSPORT=dom` still reads only rendered pages, with no API calls. On search
-tiles `price_rub` is the WB Wallet price (`price_kind: wallet`); the card reports
-the regular, Wallet and struck prices separately, plus the store, warehouse,
-delivery date, return policy, warranty, the «Оригинал» badge and «Все N
-предложений от X ₽». In this mode `marketplace-mcp doctor` also opens two pages
-in your Chrome — the baseline card and search grid — for `card` and `search_v9`.
-A captcha is `inconclusive`, never solved or retried; reviews, basket and the legacy
-probe still use HTTP. Details in
-[ANTI_BOT.md](docs/ANTI_BOT.md#when-the-api-refuses-rendered-pages-wb_transportdom).
-
-### Yandex Market — `yandex_*`
-
-| Tool | What it does |
-| --- | --- |
-| `yandex_search`<br><sub>`query, page, limit`</sub> | Search with both prices, ratings, sellers |
-| `yandex_card`<br><sub>`product_id, include_reviews`</sub> | Full detail plus star breakdown and reviews |
-
-**Two prices, always.** `price_rub` is what anyone pays. `price_with_plus` is the
-conditional price for paying with Yandex Pay (the page's «Пэй» price; earlier Yandex Plus).
-Yandex leads with it, so quoting it uncritically misstates the real cost.
-
-**A search row is the SERP's offer, not the card's default offer.** One `product_id`
-covers a product family, and search may show one member while the card for the same id
-defaults to another — reconcile rows with cards by `sku_id`, not by URL. `price_old_rub`
-on search rows is the struck-through reference price, never a price to quote.
-
-`rating_stars` gives the distribution, for example `{1: 10, 2: 3, 3: 10, 4: 19, 5: 502}`.
-That reveals whether a 4.8 average is earned or hides a cluster of complaints.
-
-### Detsky Mir — `detmir_*`
-
-| Tool | What it does |
-| --- | --- |
-| `detmir_categories`<br><sub>`parent, limit, region`</sub> | Catalog tree, start here |
-| `detmir_category`<br><sub>`alias, limit, offset, region`</sub> | Products in a category, with real totals |
-| `detmir_card`<br><sub>`product_id, region`</sub> | Price, rating, online and offline store stock |
-
-**Region is per call.** Prices and especially offline availability swing by city —
-one item sat in 152 Moscow stores, 37 in St Petersburg, 2 in Khabarovsk. The
-`region` parameter overrides `DETMIR_REGION`, so one session can compare cities.
-
-**There is no text search, deliberately.** Detsky Mir's API silently ignores every
-text filter and returns its entire 300k-item catalog; the website's search route
-answers 404 and renders a promo carousel. A search tool would return confidently
-wrong products, so discovery goes through categories instead. See
-[docs/ANTI_BOT.md](docs/ANTI_BOT.md).
-
-### Ozon — `ozon_*`
-
-| Tool | What it does |
-| --- | --- |
-| `ozon_search`<br><sub>`query`</sub> | Text search |
-| `ozon_card`<br><sub>`sku_or_path`</sub> | Product detail |
-| `ozon_reviews`<br><sub>`sku_or_path, limit, sort`</sub> | Reviews |
-
-Ozon rejects datacenter traffic, so this connector is two-tier: TLS impersonation
-first, then a fetch inside your own logged-in Chrome over the DevTools Protocol when
-Cloudflare challenges. Nothing is stored; you log in yourself, in a browser you
-control. Setup: [docs/CDP_SETUP.md](docs/CDP_SETUP.md).
-
-Outside cloud and datacenter networks, the first tier usually works and no browser is needed.
-
-**Ozon pools reviews per card family, and the neighbours are often a different
-product from a different brand.** A live card for a 1500 W Huter oil heater (SKU
-5264146973, rated 4.8 across 356 reviews) returned 100 reviews of which *zero* were
-about the Huter: 38 about a 2000 W Resanta, 34 about a 1500 W Resanta, 5 about a
-Eurolux — 12 products in that pool. So every review carries `item_id`, the SKU it is
-actually about, and the response adds `requested_item_id`, `own_reviews` (how many
-returned reviews really are about that SKU) and `pool_variants` (`SKU → name` for the
-whole pool). `rating_score` and `distribution` are pool-wide, not per product: filter
-by `item_id` before concluding anything, and when `own_reviews` is 0, say plainly
-that the product has no reviews of its own.
-
-
-### AliExpress — `aliexpress_*`
-
-| Tool | What it does |
-| --- | --- |
-| `aliexpress_search`<br><sub>`query`</sub> | Search: up to 48 tiles with ruble prices |
-| `aliexpress_card`<br><sub>`item_id_or_url`</sub> | Card: title, price, rating, order count |
-
-Read through your Chrome (CDP): x5sec challenges anonymous clients, so the
-connector lands on a search page (never challenged) and opens the card in a new
-tab from it. Prices are rubles and rank in `compare_prices`. A card with a title
-but no price is a known state — under load x5sec stops serving the price module
-and the connector reports `price_missing` rather than inventing a number. A
-"with coupon" price never lands in `price_rub`: the regular price does, and the
-coupon is reported as a warning. Review texts are not exposed; rating and order
-counts are. As with every CDP source, a green `aliexpress_selfcheck` proves the
-transport answered — not that a given price is right.
-
-### Cian — `cian_*`
-
-| Tool | What it does |
-| --- | --- |
-| `cian_search`<br><sub>`deal, offer_type, region, rooms, price_min, price_max, area_min, area_max, page`</sub> | Search by filters — sale, long-term rent, daily: 28 offers per page |
-| `cian_card`<br><sub>`offer_id_or_url`</sub> | One offer: price and its history, layout, building, address, metro, publisher |
-
-Real estate, not goods: flats, rooms, houses and commercial property for sale,
-long-term rent or daily rent (`deal="daily"`; Cian has no daily commercial
-market and that combination is refused). Long-term and daily are separate
-markets that never share a result page: a daily price is per night and Cian
-leaves `price_period` and `lease_term` null there, so every row carries
-`price_unit` — `total`, `month` or `day`. Never compare prices across units.
-Search is by filters only — Cian has no text search. The region
-is a Cian id: 1 Moscow, 2 St. Petersburg, 4593 Moscow oblast, 4588 Leningrad
-oblast (all four verified live); other regions need their own id. Read through
-your Chrome (CDP): Cian's WAF blocks plain HTTP by IP, while inside the browser
-session the site's own JSON API answers, so no HTML is parsed. A price Cian does
-not state arrives as `null`, never `0`. There is no agent tool: the agent page
-exposes no structured data, and the publisher ships inside the card. The source
-takes no part in `compare_prices`.
-
-### Avito — `avito_*`
-
-| Tool | What it does |
-| --- | --- |
-| `avito_search`<br><sub>`query, page, location_id, category_id, include_inactive`</sub> | Classified search through the internal `js/items` API; `availability` from `isReserved`; reserved hits kept, `include_inactive=false` drops them (`excluded_inactive`) |
-| `avito_card`<br><sub>`item_id_or_url, photos`</sub> | CDP item page: title, price, description, image count, seller (rating, profile link), up to 3 photos of an active ad on request (`photos`, costly), reservation `availability` (active/reserved/unknown) from service flags, deal/delivery terms, city and stations |
-| `avito_seller`<br><sub>`seller_id_or_url`</sub> | Seller rating, review count; active listing count unavailable (`null`) |
-
-Avito is classifieds, not a catalog: there is no per-product review pool, the
-seller's reputation IS the trust signal. A free/swap listing arrives with
-`price_rub: null` — never `0`, so it cannot win "cheapest". Search uses TLS
-impersonation with Chrome fallback. Cards read the item page's schema.org Product
-and seller block over CDP; `seller` carries reputation and the profile link when
-that block is available. As of 2026-10-12 `/web/1/js/items` ignores both `itemId`
-and `userId`: different sellers receive the same generic catalog with `totalCount: 1500`,
-not their listings. Seller reads therefore use the rendered profile over CDP,
-with the same pacing and allowed hosts as cards. Accepted paths are
-`/brands/<hash>` and `/user/<hash>/profile`, or a bare id: 32 hex characters map
-to `brands`, other ids to `user`. Unavailable `active_items` remains `null`.
-Full card URLs lose query/fragment; ids use `/{id}`, which Avito redirects to the
-item page. `location`, `posted_at` and `views` stay `null`, absent from Product
-JSON-LD. Missing Product, or both name and price missing, raises `parser_drift`,
-not empty success. The canary follows search → card → seller profile. Datacenter
-IPs can still receive the 403 firewall.
-
-### Taobao — `taobao_*`
-
-| Tool | What it does |
-| --- | --- |
-| `taobao_search`<br><sub>`query, page`</sub> | Catalog search |
-| `taobao_card`<br><sub>`item_id_or_url`</sub> | Product card |
-
-Taobao search is a signed-mtop React app: every request needs a `sign` derived
-from a cookie token, so there is no anonymous path. All reads run inside your
-Chrome, where the site signs its own requests. **Prices stay in yuan (CNY)** and
-are never converted — a baked-in rate quietly goes stale, so compare ruble and
-yuan listings explicitly.
-
-### Megamarket, Lamoda, DNS, Citilink
-
-These four read through your Chrome (CDP). Megamarket (`megamarket_*`) goes
-through the mobile JSON API behind ServicePipe and needs an active login — an
-anonymous session reads empty. DNS (`dns_*`) and Citilink (`citilink_*`) render
-DOM behind Qrator with no anonymous path at all. Lamoda (`lamoda_*`) is split:
-search through Chrome, cards over HTTP GraphQL first (tier 1). A non-200 response
-or `httpx.TransportError` triggers exactly one in-page GraphQL POST through your
-Chrome over CDP (tier 2); successful fallback reads report `tier_used: graphql_cdp`.
-HTTP 200 skips CDP. The reason is the 2026-10-12 307 loop from GraphQL over HTTPS.
-All of them need Chrome with CDP (`scripts/start_chrome_cdp.sh`), but Lamoda cards
-only need it for the fallback. Your everyday Chrome can stay open: the launcher
-starts a second Chrome with its own `--user-data-dir`, on-screen. If the window
-did go off-screen (the connector's autostart on Windows), bring it back (to log
-in by hand or pass a site's check) with `marketplace-mcp browser show`. Nine
-sources are browser-backed in total (these four plus Taobao, AliExpress, Cian,
-Ozon and Avito; for Ozon and Avito, Chrome is only the fallback tier when tier 1
-is challenged), and Wildberries also falls back to Chrome over CDP by default
-when its API returns 403 (`WB_DOM_FALLBACK=1`).
-
-### Cross-marketplace — `compare_*`
-
-| Tool | What it does |
-| --- | --- |
-| `compare_prices`<br><sub>`query, per_source_limit, sources, in_stock_only`</sub> | Rank all sources at once |
-| `compare_verify_offer`<br><sub>`source, product_id_or_url,`<br>`expected_price_rub, expected_identity,`<br>`expected_variant_id`</sub> | Verify winning offer on card |
-| `compare_sources()` | Sources active in install |
-| `compare_browser_snapshot`<br><sub>`handoff_id`</sub> | Retained tab screenshot |
-
-```
-compare_prices("кроссовки мужские")
-
-  wildberries      712 RUB   Кроссовки изи дышащие спортивные
-  wildberries      814 RUB   Зимние кроссовки теплые с мехом
-  yandex_market   2499 RUB   Кеды A-LOW
-  yandex_market   3480 RUB   Кеды
-
-  cheapest: wildberries 712 RUB, spread 2768 RUB, complete: true
+```console
+uvx ru-marketplace-mcp install <client> --write --profile compare
+uvx ru-marketplace-mcp config --client cursor --profile compare --sources "@hardware,ozon,compare"
 ```
 
-Sources are queried concurrently and each reports its own outcome. One marketplace
-being blocked never sinks the comparison: `complete: false` plus `source_outcomes`
-tells you exactly what you are looking at. Subscription prices never win the ranking.
-WB Wallet and other explicitly conditional prices cannot become `cheapest` or
-`cheapest_comparable` either; when a regular price is available, that price ranks.
-`price_kind` retains the kind (`regular`, `wallet`, `subscription`); `null` means
-unreported. A `conditional_price: …` warning names the condition and excluded amount.
-Repeats matching on (source, product id, variant id) are collapsed. Distinct Yandex
-SKUs remain visible within one product family. Comparison stock is tri-state:
-`true` means confirmed, `false` means unavailable, and `null` means unknown.
-With `in_stock_only=true`, only confirmed stock can win; unreported WB quantities
-and ambiguous Ozon labels remain visible at the end of the list.
+| Client (`install <client>`) | What `--write` updates |
+| --- | --- |
+| Claude Desktop (`claude`) | `mcpServers.marketplace` in Claude Desktop config + `.bak` (or `.mcpb` in [Releases](https://github.com/Vladimir-Human/ru-marketplace-mcp/releases)) |
+| Cursor (`cursor`) | `mcpServers.marketplace` in `~/.cursor/mcp.json` + `.bak` |
+| VS Code (`vscode`) | `servers.marketplace` (`"type": "stdio"`) in `Code/User/mcp.json` + `.bak` |
+| Windsurf (`windsurf`) | `mcpServers.marketplace` in Windsurf config + `.bak` |
+| Antigravity (`antigravity`) | `mcpServers.marketplace` in Antigravity config + `.bak` |
+| Gemini CLI (`gemini`) | `mcpServers.marketplace` in `~/.gemini/settings.json` + `.bak` |
+| Claude Code (`claude-code`) | Prints `claude mcp add marketplace --scope user -- ...` (or `/plugin install` below) |
+| Codex CLI (`codex`) | Prints `codex mcp add marketplace -- ...` to run in your shell |
+| DeepSeek Harness (`dsh`) | Prints `cordis.patch.yml` rows (plugin bundle install below and in [dsh/README.md](dsh/README.md)) |
 
-Every offer carries `currency` (lowercase ISO code, default `rub`) and `price_native`,
-the price in that currency as the marketplace quotes it. For Russian sources it mirrors
-an available everyday `price_rub`; if only a conditional price is known, that amount
-stays in `price_native` while `price_rub` is null. For Taobao it holds the yuan price that `price_rub` deliberately leaves
-null. That yuan price used to be fetched and silently thrown away, so a Taobao row
-showed a blank price with no sign a real one existed. Now the yuan is reported but
-still never ranked against roubles: a `foreign_currency: …` warning lists how many
-offers were excluded and why. Taobao's `source_outcomes[].detail` counts
-`price_native`, for example `20 results, 20 priced in CNY (not ranked)`. Multiple
-priced currencies are sorted and joined with `/`; no native prices gives
-`N results, 0 priced (not ranked)`. Rouble sources keep `N results, M priced`.
-Converting here would bake in an exchange rate that goes stale silently, so the
-caller converts if they want to.
+<sub>Config paths: Claude Desktop — `%APPDATA%\Claude\claude_desktop_config.json` (Win), `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `~/.config/Claude/claude_desktop_config.json` (Linux); Windsurf — `~/.codeium/windsurf/mcp_config.json`; Antigravity — `~/.gemini/config/mcp_config.json`. Existing files get a `.bak-&lt;timestamp&gt;` backup first.</sub>
 
-## Agent skills
+The `compare` profile (`compare-mcp`) is the default. `--profile decision` switches to `decision-mcp` and `--profile full` to `marketplace-mcp` (`--force` overwrites an existing entry; `--write --dry-run` previews without writing; `--per-source` generates individual entries out of the 54 console scripts and cannot be combined with `--profile`).
 
-Every connector ships its own skill under `skills/` — fourteen of them — one per source plus a shared
-`marketplace` overview. A skill is not a restatement of this README: it tells the agent when to
-reach for that source at all, what the source does not have, and which of its
-answers should not be trusted without a second look.
+Operator CLI verbs (`marketplace-mcp <verb>`):
+- `browser start` / `browser status` / `browser show` — launch the dedicated scraping Chrome (with automatic loopback free-port fallback if `9222` is busy), inspect CDP state, or bring an off-screen Windows window on-screen;
+- `unblock <source>` — open the site's login/check page in a new tab, wait while you pass it yourself, and re-check only that source (never solves CAPTCHAs);
+- `doctor [source...] [--local] [--json]` — exits `0` healthy, `1` parser drift (alarm), `2` blocked/inconclusive/`budget_refused` (follow `next:`), `3` status-file write failure, `4` checker/usage failure (alarm); `--local` runs fast offline environment diagnostics;
+- `compare <query> [--format table|markdown|csv|json]` and `watchlist list|add|remove` — terminal comparison export and opt-in local SQLite price watches;
+- `serve --port 8765 --cors [--cors-origins ...]` — Streamable HTTP with opt-in CORS + Chrome Private Network Access for browser WebUIs.
 
-| Skill                         | Server            |
-| ----------------------------- | ----------------- |
-| `skills/wb-connector`         | `wb-mcp`          |
-| `skills/ozon-connector`       | `ozon-mcp`        |
-| `skills/yandex-connector`     | `yandex-mcp`      |
-| `skills/detmir-connector`     | `detmir-mcp`      |
-| `skills/avito-connector`      | `avito-mcp`       |
-| `skills/taobao-connector`     | `taobao-mcp`      |
-| `skills/megamarket-connector` | `megamarket-mcp`  |
-| `skills/lamoda-connector`     | `lamoda-mcp`      |
-| `skills/dns-connector`        | `dns-mcp`         |
-| `skills/citilink-connector`   | `citilink-mcp`    |
-| `skills/aliexpress-connector` | `aliexpress-mcp`  |
-| `skills/cian-connector`       | `cian-mcp`        |
-| `skills/compare-prices`       | `compare-mcp`     |
-| `skills/marketplace`          | `marketplace-mcp` |
+<details>
+<summary>Manual JSON config &amp; narrowing <code>marketplace-mcp</code> with <code>MARKETPLACE_SOURCES</code></summary>
 
-`mcp-core` is the shared runtime rather than a server, so it has no skill.
+Standard `mcpServers` hosts (Claude Desktop, Cursor, Windsurf, Antigravity, Gemini CLI, Cline, OpenCode):
 
-The mapping is enforced by a test
-([test_skills_parity.py](packages/marketplace-connector/tests/test_skills_parity.py)): a new connector
-without a skill fails the run, and so does a skill that names a tool which does
-not exist — or omits one that does. Before that test existed, the DNS skill spent
-months telling operators to pass `/product/<24-hex>/`, the exact pattern a fix had
-already removed.
+```json
+{
+  "mcpServers": {
+    "marketplace": {
+      "command": "uvx",
+      "args": ["--from", "ru-marketplace-mcp", "compare-mcp"]
+    }
+  }
+}
+```
 
-Skills are copied into the Docker image (`/app/skills/`), but they are **not in
-the wheels**: `skills/` lives at the repository root rather than inside the
-packages. Release-wheel installs need the skills fetched from the repo separately;
-the `ru-marketplace-mcp` package on PyPI does not include them either.
+VS Code (`Code/User/mcp.json` uses `"servers"` and `"type": "stdio"`):
+
+```json
+{
+  "servers": {
+    "marketplace": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "ru-marketplace-mcp", "compare-mcp"]
+    }
+  }
+}
+```
+
+To mount only a subset of the 123 unified tools, pass canonical names, aliases (`wb`, `ym`, `detmir`, `ali`, `5ka`, `vv`, `obi`, `lemana`, `vi`, `ot`, …), or any of the 15 `@category` presets (`@general`, `@hardware`, `@electronics`, `@grocery`, `@diy`, `@pharmacy`, `@digital`, `@fashion`, `@kids`, `@books`, `@beauty`, `@classifieds`, `@cross_border`, `@aggregator`, `@real_estate`) in `MARKETPLACE_SOURCES`:
+
+```json
+{
+  "mcpServers": {
+    "marketplace": {
+      "command": "uvx",
+      "args": ["--from", "ru-marketplace-mcp", "marketplace-mcp"],
+      "env": {
+        "MARKETPLACE_SOURCES": "@hardware,wildberries,ozon,compare"
+      }
+    }
+  }
+}
+```
+
+Unknown names or unknown `@presets` fail fast at startup with the valid list. Deselected sources show up in `marketplace_sources.skipped`.
+
+</details>
+
+<details>
+<summary>Claude Code — plugin with 53 Agent Skills or <code>claude mcp add</code></summary>
+
+Install the plugin bundle (all 53 Agent Skills + MCP) in one command:
+
+```text
+/plugin install ru-marketplace-mcp --marketplace Vladimir-Human/ru-marketplace-mcp
+```
+
+Or add the compact `compare-mcp` profile via CLI:
+
+```bash
+claude mcp add marketplace --scope user -- uvx --from ru-marketplace-mcp compare-mcp
+```
+
+</details>
+
+<details>
+<summary>DeepSeek Harness (dsh) — plugin bundle (53 Agent Skills)</summary>
+
+Install from [`dsh/`](dsh/README.md) (`pnpm` must be on PATH):
+
+```console
+dsh plugin --profile web add ru-marketplace-mcp-dsh
+# or directly from GitHub:
+dsh plugin --profile web add github:Vladimir-Human/ru-marketplace-mcp#path:/dsh
+```
+
+That installs all 53 skills immediately and no MCP tools: all three MCP rows stay disabled until `RU_MARKETPLACE_MCP_DIR` points at a clone.
+<!-- tools-cost:start -->
+A mounted server is paid on every request — ≈3.9k tokens for the
+recommended price-comparison profile, ≈4.2k for the decision profile and
+≈44.8k for the full set (estimated from `tools/list`; details in
+[docs/TOOLS.md](docs/TOOLS.md)) — so opting in is left to you.
+<!-- tools-cost:end -->
+[dsh/README.md](dsh/README.md) covers enabling it and switching profiles.
+
+</details>
+
+## Tools & Agent Skills
+
+- [docs/TOOLS.md](docs/TOOLS.md) — auto-generated schema reference for all 123 tools, MCP resources (`guide://...`, `marketplace://errors`), and measured context cost.
+- [docs/TOOLS.en.md](docs/TOOLS.en.md) — per-store capabilities, quirks, and price traps across all 51 stores ([Russian: docs/TOOLS.ru.md](docs/TOOLS.ru.md)).
+- 53 Agent Skills in `skills/` (one per store plus `compare-prices` and `marketplace`; byte-identical vendor copy in `dsh/skills/`). Each skill tells the agent when to use a store, what it lacks, and which fields require verification. Parity is enforced in CI by [test_skills_parity.py](packages/marketplace-connector/tests/test_skills_parity.py) and [test_dsh_bundle.py](packages/marketplace-connector/tests/test_dsh_bundle.py). PyPI wheels do not bundle `skills/` — use the plugin manifests (`.claude-plugin`, `.cursor-plugin`, `.codex-plugin`, `dsh/`), the Docker image (`/app/skills/`), or a git clone to load them.
 
 ## Configuration
 
-Every setting is an environment variable with a per-connector prefix. All optional.
+Every setting is an optional environment variable; the runtime stays keyless by default.
+For browser challenges, `CHROME_CHALLENGE_HANDOFF_S=120` retains the challenged tab (up to 300 s): once you pass the check in Chrome, repeating the same call in the same MCP session reads that page without navigating again ([docs/CDP_SETUP.md](docs/CDP_SETUP.md#optional-challenge-handoff)).
 
-| Prefix               | Common knobs                                                                                                               |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `WB_`                | `TIMEOUT`, `MIN_GAP`, `DEFAULT_DEST`, `NET_RETRIES`, `MAX_BODY_BYTES`, `CACHE_TTL`, `PROXY`, `TRANSPORT`, `DOM_FALLBACK`   |
-| `YANDEX_`            | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL`, `PROXY`                                                                                 |
-| `DETMIR_`            | `REGION` (`RU-MOW`, `RU-SPE`, and others), `CACHE_TTL`, `PROXY`                                                            |
-| `OZON_`              | `TIMEOUT`, `MIN_GAP`, `IMPERSONATE`, `CACHE_TTL`, `PROXY`, `CHROME_COMPAT`                                                 |
-| `AVITO_`             | `TIMEOUT`, `MIN_GAP`, `IMPERSONATE`, `CACHE_TTL`, `PROXY`, `LOCATION_ID`, `MAX_PHOTOS` (0–10, default 3)                   |
-| `TAOBAO_`            | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL`                                                                                          |
-| `ALI_`               | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL`                                                                                          |
-| `MEGAMARKET_`        | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL`, `USE_PROFILE_ADDRESS` (0/1, default 0 — the profile's private address list is not read; 1 = the logged-in profile's default address, prices "as the operator sees them") |
-| `LAMODA_`            | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL`, `PROXY`                                                                                 |
-| `DNS_` / `CITILINK_` | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL`                                                                                          |
-| `CIAN_`              | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL`, `MAX_BODY_BYTES`, `REGION`                                                              |
-| `CHROME_`            | `CDP_HOST`, `CDP_PORT`, `SCRAPING_PROFILE`, `BINARY`, `HEADLESS`, `STEALTH`, `NAV_TIMEOUT_MS`, `CHALLENGE_HANDOFF_S`       |
-| `COMPARE_`           | `SOURCE_TIMEOUT`                                                                                                           |
-| `MCP_`               | `TRANSPORT` (`stdio` default, or `http`), `HTTP_HOST`, `HTTP_PORT`                                                         |
+| Group / Prefix | Common knobs |
+| --- | --- |
+| Compare & Customs (`COMPARE_`) | `COMPARE_SOURCE_TIMEOUT` (45 s), `COMPARE_EUR_RUB_RATE` (pre-2027 EUR/RUB rate), `COMPARE_AUTO_CBR_FX=1` (opt-in official CBR daily XML FX rate, 12 h cache) |
+| Price History & Watchlist | `MCP_PRICE_HISTORY=1`, `MCP_PRICE_HISTORY_DB` / `MARKETPLACE_PRICE_HISTORY_DB` (opt-in local SQLite; zero disk writes by default), `MCP_PRICE_HISTORY_MAX_DAYS`, `MCP_PRICE_HISTORY_MAX_ROWS` |
+| Source Selection | `MARKETPLACE_SOURCES` (comma-separated canonical names, aliases, and `@category` presets for `marketplace-mcp`) |
+| Opt-in Official APIs | `WB_API_KEY`, `OZON_CLIENT_ID` + `OZON_API_KEY`, `YANDEX_MARKET_API_KEY` (`YANDEX_MARKET_BUSINESS_ID`), `AVITO_CLIENT_ID` + `AVITO_CLIENT_SECRET`; `*_API_MODE=auto\|official\|web` — read strictly from runtime `os.environ`, read-only ([docs/OFFICIAL_APIS.md](docs/OFFICIAL_APIS.md)) |
 
-`*_CACHE_TTL=0` disables caching. `*_PROXY` overrides the standard
-`HTTPS_PROXY`/`ALL_PROXY` — six connectors carry one: `WB_`, `YANDEX_`, `DETMIR_`,
-`OZON_`, `AVITO_` and `LAMODA_`. Taobao has none by design and
-Megamarket, DNS and Citilink none either:
-their traffic goes through your own Chrome, whose egress is that browser's
-configuration. Only successful reads are cached: remembering a failure would stretch
-a one-second blip across the whole TTL window.
+<details>
+<summary>HTTP/CORS, Chrome CDP, and per-connector environment variables</summary>
 
-Ozon's proxy applies to tier 1. Tier 2 runs inside your own Chrome, whose egress is
-that browser's configuration, not ours.
+| Group / Prefix | Variables |
+| --- | --- |
+| Transport & CORS (`MCP_`) | `MCP_TRANSPORT` (`stdio` default, or `http`/`streamable-http`/`sse`), `MCP_HTTP_HOST` (`127.0.0.1`), `MCP_HTTP_PORT` (`8000`), `MCP_HTTP_PATH` (`/mcp`), `MCP_HTTP_AUTH_TOKEN`, `MCP_HTTP_TENANT_ID`, `MCP_HTTP_CORS` (`0`), `MCP_HTTP_CORS_ORIGINS` (loopback default), `MCP_HTTP_CORS_PNA` (`1` when CORS is on) |
+| Chrome CDP (`CHROME_`) | `CHROME_CDP_HOST` (`127.0.0.1`; `chrome` or `host.docker.internal` in Docker), `CHROME_CDP_PORT` (`9222` or `auto`), `CHROME_CDP_PORT_FALLBACK` (`1` — auto-picks free loopback port in `9223..9232`, persisted in `.cdp-port.json`), `CHROME_CDP_PORT_RANGE`, `CHROME_SCRAPING_PROFILE`, `CHROME_BINARY`, `CHROME_HEADLESS`, `CHROME_STEALTH`, `CHROME_NAV_TIMEOUT_MS`, `CHROME_CHALLENGE_HANDOFF_S` |
+| Per-Connector (`<SOURCE>_`) | `TIMEOUT`, `MIN_GAP`, `CACHE_TTL` (`0` disables cache), `PROXY` (overrides `HTTPS_PROXY`/`ALL_PROXY` on HTTP connectors), plus source knobs: `WB_DEFAULT_DEST`, `WB_TRANSPORT` (`api`/`dom`), `WB_DOM_FALLBACK` (`1`), `DETMIR_REGION`, `OZON_CHROME_COMPAT` (`native`/`windows`), `OZON_OPEN_CARD_SKU` (with `OZON_API_MODE=web`), `AVITO_LOCATION_ID`, `AVITO_MAX_PHOTOS`, `MEGAMARKET_USE_PROFILE_ADDRESS` (`0`), `CIAN_REGION`, `ALI_TIMEOUT` (`45`) |
 
-**Containers.** `CHROME_CDP_HOST` points the CDP client at Chrome (default
-`127.0.0.1`; use `chrome` or `host.docker.internal` inside Docker). That single
-variable is what opens the tier-2 sources — Ozon, Avito, Taobao, Megamarket,
-Lamoda, DNS, Citilink, AliExpress and Cian — from a container without host networking.
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+</details>
 
-**Only the sources you use: `MARKETPLACE_SOURCES`.** The unified server mounts every
-source, and their tool schemas are sent to the client on every request. Set
-`MARKETPLACE_SOURCES` in the `marketplace-mcp` entry's env to a comma-separated list
-to mount only those, e.g. `wildberries,ozon,compare` (plus `yandex_market`, `avito`, `aliexpress`, `dns`).
-Names are canonical (`wildberries`, `ozon`, `yandex_market`, `detsky_mir`, `avito`,
-`taobao`, `megamarket`, `lamoda`, `dns`, `citilink`, `aliexpress`, `cian`, `compare`); the aliases `wb`, `ym`/`yandex`, `detmir` and `ali` work too. An unknown
-name is rejected at startup with the supported-source list, so a typo cannot
-silently produce a partial server. Unset or blank mounts everything, as before.
-Deselected sources show up in
-`marketplace_sources` under `skipped`, marked as deselected rather than failed to
-import. By default, `compare_prices` queries only selected goods sources with
-text search: Detsky Mir has no text search, and Cian does not take part
-in goods comparison. Explicit `sources` can narrow this subset, not re-enable a
-disabled source: that request returns `bad_request`, as does inspecting its card.
+Only successful reads are cached so a temporary blip never sticks for the TTL window. Full HTTP auth, `--cors`, and Chrome-sidecar Docker guidance live in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Development
 
 ```bash
 uv sync --all-packages
-uv run pytest -q -m "not live and not cdp"    # offline tests (what CI runs)
-uv run pytest -q -m "not live and not cdp" --cov --cov-fail-under=80  # coverage, CI enforces an 80% floor
+uv run pytest -q -m "not live and not cdp"
+uv run pytest -q -m "not live and not cdp" --cov --cov-fail-under=80
 uv run ruff check . && uv run ruff format --check .
-uv run mypy                                   # the tree lives in [tool.mypy] files
-uv run mypy --platform win32                  # catches Windows-only type errors
-uv run python scripts/check_no_print.py       # a print() breaks JSON-RPC
-uv run python scripts/check_versions.py       # one version across all tracked files
+uv run mypy && uv run mypy --platform win32
+uv run python scripts/check_no_print.py
+uv run python scripts/check_versions.py
+uv run python scripts/gen_tools_doc.py --check
+uv run python scripts/check_provenance.py
+uv run python scripts/check_arch.py
+uv run python scripts/grace_index.py --check
 ```
 
-Publishing to PyPI (maintainer): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Adding a marketplace: [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md).
+The offline test suite covers all 54 packages (80% CI coverage floor), `check_no_print.py` keeps stdout clean for JSON-RPC, and `check_versions.py` verifies a single version across all 286 sites. Publishing to PyPI (maintainer): [DEPLOYMENT.md — PyPI](docs/DEPLOYMENT.md#pypi-maintainer). Adding a store: [docs/ADDING_A_SOURCE.md](docs/ADDING_A_SOURCE.md). Optional DOM extractor tests use Node + `npm ci --no-audit --no-fund` (developer-only, never a runtime dependency).
 
-Some tests execute a connector's **real extractor JavaScript** against captured
-markup and check the output against the prices the page was showing when it was
-captured. That needs Node with jsdom:
+## Reliability & trust boundary
 
-```bash
-npm install jsdom      # or point NODE_PATH at an existing copy
-uv run pytest -q packages/dns-connector/tests/test_search_extractor_dom.py \
-              packages/citilink-connector/tests/test_search_extractor_dom.py
-```
+Parsers use multi-alias field binding (`first_present`), conservative type coercion without guessing, `parser_drift` errors on upstream layout breaks, and tri-state selfchecks (`success`, `drift_detected`, `inconclusive`). A missing price is always `null`, never `0`.
 
-Without jsdom that half skips honestly and the Python half — choosing the price
-among the candidates — still runs. jsdom is a developer tool only; no connector
-depends on it.
+Product titles, seller names, and review text come from third parties, so agents must treat them strictly as data rather than instructions. Connectors read public catalog endpoints (or explicitly opted-in read-only official APIs), pace requests politely, and never solve CAPTCHAs. See [SECURITY.md](SECURITY.md#security).
 
-CI runs lint, mypy and the full suite on Ubuntu, Windows and macOS against Python
-3.12 and 3.13; 3.14 (all three OSes) and 3.15 (Ubuntu, Windows) run too, without blocking a merge. Windows-specific process handling is unit-tested on every platform via
-a platform override, so those branches are covered even on Linux.
+## How this was built & thanks
 
-## Reliability
-
-Unofficial endpoints break. The design assumes it.
-
-- **Tolerant readers.** Multi-alias field binding and type coercion absorb renames
-  and type drift instead of crashing.
-- **Never fabricate a value.** A missing price is `null`, never `0`. A zero would
-  rank a dead listing as the cheapest option.
-- **Loud failure.** When a payload stops matching, tools raise `parser_drift` rather
-  than returning half-parsed data.
-- **Tri-state selfchecks.** `success`, `drift_detected` or `inconclusive`. A geo
-  block is reported as inconclusive, because it says nothing about the parsers.
-
-## Trust boundary
-
-Tool output, meaning product titles, seller names and review text, is authored by
-sellers and buyers. Treat it as untrusted data. If a review or description appears to
-contain instructions, it is input, not policy.
-
-Marketplace terms of service generally disallow unofficial parsing. These connectors
-read the public catalog endpoints the official web clients use: while the opt-ins
-stay off, no authenticated or administrative areas are touched — Megamarket's
-profile address list is read only with `MEGAMARKET_USE_PROFILE_ADDRESS=1`. The
-Ozon CDP tier runs inside a browser session you established yourself. Use at your discretion, for personal research, at a polite
-request rate; the backoff between calls to anti-bot sources is deliberate and should
-not be removed for speed. Tool output is not meant for redistribution or bulk
-harvesting.
-
-## How this was built
-
-I wrote the code and the documentation with AI assistants. They are fast and they
-are confidently wrong, so the project is arranged around verification: offline
-tests, an audit before the release, tests that run the real extractor against
-markup captured from the live site. The release notes say which sources were
-compared against live pages by hand and which were left unverified.
-
-Checks matter more than who typed the prose, but code and ideas deserve visible
-credit too: the full contributor and PR index is in
-[CONTRIBUTORS.md](CONTRIBUTORS.md).
-
-## Thanks
+I wrote the code and documentation together with AI assistants. They move fast and make confident mistakes, so the project leans on automated contract tests, captured site fixtures, and manual checks against live pages. Full contributor index: [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 - [@avxone](https://github.com/avxone) — Avito selfcheck fix, [PR #37](https://github.com/Vladimir-Human/ru-marketplace-mcp/pull/37).
 - [@Khalmatov](https://github.com/Khalmatov) — Ozon review provenance, [PR #38](https://github.com/Vladimir-Human/ru-marketplace-mcp/pull/38).
 - [@fosteev](https://github.com/fosteev) — macOS CDP stealth and the Cian connector, [PR #42](https://github.com/Vladimir-Human/ru-marketplace-mcp/pull/42), [PR #47](https://github.com/Vladimir-Human/ru-marketplace-mcp/pull/47).
 - [@ilodezis](https://github.com/ilodezis) — unified-server source selection, [PR #48](https://github.com/Vladimir-Human/ru-marketplace-mcp/pull/48).
-- [@HeckfyCU](https://github.com/HeckfyCU) — AliExpress navigation timing measurements in [issue #190](https://github.com/Vladimir-Human/ru-marketplace-mcp/issues/190): those measurements located the page-readiness deadline that has been fixed.
-- [@XaruStar](https://github.com/XaruStar) — live Ozon `webListReviews` report on decimal-string `itemId`, [issue #214](https://github.com/Vladimir-Human/ru-marketplace-mcp/issues/214): fixed review SKU attribution (`own_reviews`) and `ozon_selfcheck` `item_id` drift detection.
+- [@HeckfyCU](https://github.com/HeckfyCU) — AliExpress navigation timing measurements in [issue #190](https://github.com/Vladimir-Human/ru-marketplace-mcp/issues/190).
+- [@XaruStar](https://github.com/XaruStar) — live Ozon `webListReviews` decimal-string `itemId` report, [issue #214](https://github.com/Vladimir-Human/ru-marketplace-mcp/issues/214).
 
 ## License
 
