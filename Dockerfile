@@ -14,7 +14,7 @@
 # install. Dependabot (.github/dependabot.yml) moves the tags and digests.
 
 # ---- Stage 1: build the environment -----------------------------------------
-FROM ghcr.io/astral-sh/uv:0.13.9-python3.12-trixie-slim@sha256:b12436aceed37b21524b327362bd67e73a284b5d52f4f6be0e047dd8e4c4eb90 AS builder
+FROM ghcr.io/astral-sh/uv:0.13.13-python3.12-trixie-slim@sha256:0a3b18a4117230da642cf79ce47ce594e8e1f3e281b8f1fdd2222b8bc827c649 AS builder
 
 # - bytecode compile for faster cold starts (production images start often).
 # - copy mode, not hardlink: the cache mount and the image are different
@@ -106,7 +106,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --all-packages --frozen --no-dev
 
 # ---- Stage 2: runtime -------------------------------------------------------
-FROM python:3.12-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 # Run as an unprivileged user: a scraper reachable over HTTP should not be root
 # inside its container. Create the user first so the copied tree is owned by it.
